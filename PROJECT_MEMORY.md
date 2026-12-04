@@ -1,3 +1,13 @@
+## 2026-12-04 — Registre fournisseurs et allergènes des ingrédients
+
+- Les ingrédients de cuisine existants restent la base de référence (public.ingredients et public.recipe_ingredients).
+- Ajout dans Supabase d’un catalogue de produits fournisseurs, d’une nomenclature des 14 allergènes réglementaires, d’une table de déclarations par produit (présence / traces possibles) et d’un historique d’achat.
+- Quatre produits du ticket EXO STORE du 04/12/2026 sont enregistrés avec leur prix TTC, leur fournisseur, leur référence de ticket et les informations retranscrites des étiquettes : sauce soja Dek Som Boon (3,99 €), sauce d’assaisonnement Golden Mountain 600 ml (2,79 €), sauce poisson Squid 725 ml (2,59 €), assaisonnement porc RosDee 400 g (6,39 €). Total des quatre produits : 15,76 € ; le ticket complet est de 15,86 € avec le sac à 0,10 €.
+- Allergènes présents enregistrés : soja et blé/gluten pour les deux sauces soja et le RosDee ; poisson pour la sauce Squid. Traces déclarées enregistrées pour RosDee (crustacés, poisson, lait), à contrôler sur l’étiquette physique.
+- Les fiches portent le statut « à vérifier » : transcription visuelle de photos, non validation réglementaire finale. La contenance de la sauce soja Dek Som Boon n’est pas lisible et reste non renseignée.
+- Tables protégées par RLS et politiques administrateur. Les deux migrations sont versionnées dans GitHub.
+- Aucun code V1/V2/V3 ni écran d’administration n’a été modifié dans cette opération. Les données sont présentes dans Supabase ; une interface de consultation/édition dans l’administration devra être développée séparément si souhaitée.
+
 ## 2026-11-26 — Notifications de commande envoyées à Tammy
 
 - Les e-mails de nouvelle commande sont désormais adressés aux deux boîtes : `sarcke@gmail.com` et `jan40998@gmail.com`.
