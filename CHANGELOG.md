@@ -1,3 +1,13 @@
+## 2026-12-04 — Base de données ingrédients fournisseurs et allergènes
+
+- Création de food_allergens (14 allergènes), ingredient_supplier_products, ingredient_supplier_product_allergens et ingredient_purchase_lines.
+- RLS activée et gestion réservée aux administrateurs (is_admin()), droits SQL limités aux utilisateurs authentifiés et contrôlés par les politiques.
+- Enregistrement des 4 produits EXO STORE et de leurs déclarations issues des étiquettes photographiées ; prix TTC d’achat et ticket de caisse référencés.
+- Les prix sont utiles pour le coût matière et le suivi des achats ; les prix au ml/g ne sont pas calculés quand le conditionnement n’est pas connu.
+- Les allergènes sont saisis en distinguant ingrédients présents et mentions « peut contenir ». Vérification finale des étiquettes physiques encore requise.
+- Migrations : 20261204115450_tammy_ingredient_supplier_allergen_register.sql et 20261204115538_tammy_seed_supplier_sauces_and_allergens.sql.
+- Aucun site client, aucune commande, aucun menu ni la V1 n’a été modifié. Pas encore d’interface admin pour ce registre.
+
 ## 2026-11-26 — Notifications de commande envoyées à Tammy
 
 - Les e-mails de nouvelle commande sont désormais adressés aux deux boîtes : `sarcke@gmail.com` et `jan40998@gmail.com`.
