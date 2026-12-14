@@ -1,3 +1,10 @@
+## 2026-12-14 — Coordonnées publiques Tammy Thai Food
+
+- Mise à jour du pied de page du site public et de la page V3 directe : adresse de retrait à Champhol, email de contact, téléphone cliquable et SIRET communiqués par l’exploitant.
+- Aucun changement au menu, panier, checkout, paiements, commandes, administration, Supabase ou V1/V2.
+- Les pages mentions légales/CGV/confidentialité ne sont pas encore publiées : le médiateur de la consommation n’est pas encore désigné et l’adresse du siège de l’entreprise individuelle reste à confirmer séparément de l’adresse de retrait.
+- Tests PC/mobile requis après publication.
+
 ## 2026-12-04 — Base de données ingrédients fournisseurs et allergènes
 
 - Création de food_allergens (14 allergènes), ingredient_supplier_products, ingredient_supplier_product_allergens et ingredient_purchase_lines.
