@@ -1,3 +1,10 @@
+## 2026-12-14 — Formalités à prévoir avant le lancement commercial
+
+- À budgéter et effectuer avant l'ouverture aux clients : désigner un médiateur de la consommation, adhérer/conventionner avec lui, puis publier ses coordonnées dans les informations légales et les CGV.
+- À effectuer avant le démarrage effectif de la préparation/vente : déclaration de l'établissement auprès de la DDPP (déclaration de manipulation de denrées alimentaires d'origine animale, selon l'activité).
+- Le terme « déclaration HACCP » employé dans l'échange est à comprendre comme la formalité DDPP liée à l'activité alimentaire ; HACCP désigne la méthode et les procédures de maîtrise sanitaire, pas une déclaration administrative autonome.
+- Ces deux démarches restent à faire ; ne pas considérer l'activité comme prête à ouvrir tant qu'elles ne sont pas traitées.
+
 ## 2026-12-14 — Coordonnées publiques Tammy Thai Food
 
 - Mise à jour du pied de page du site public et de la page V3 directe : adresse de retrait à Champhol, email de contact, téléphone cliquable et SIRET communiqués par l’exploitant.
