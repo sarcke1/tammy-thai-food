@@ -1,3 +1,12 @@
+## 2026-12-14 — Coordonnées publiques et conformité du site
+
+- Coordonnées de contact confirmées : contact@tammythaifood.fr ; 07 81 18 57 97.
+- Adresse de retrait confirmée : 16 rue des Gatelles, 28300 Champhol.
+- SIRET confirmé : 940 141 633 00039 ; exploitation en entreprise individuelle au nom de l’utilisateur.
+- Aucun médiateur de la consommation n’est encore choisi ni conventionné. Ne pas publier de coordonnées de médiateur avant adhésion/convention.
+- L’adresse de retrait ne doit pas être assimilée automatiquement à l’adresse du siège/établissement déclaré pour les mentions légales : vérifier le justificatif officiel.
+- Les pages mentions légales, CGV et confidentialité restent à finaliser après collecte des données manquantes.
+
 ## 2026-12-04 — Registre fournisseurs et allergènes des ingrédients
 
 - Les ingrédients de cuisine existants restent la base de référence (public.ingredients et public.recipe_ingredients).
