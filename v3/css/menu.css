@@ -30,3 +30,7 @@
 /* V3.11 — choix de protéine indisponible */
 .protein-row.protein-unavailable{opacity:.68;color:#8a7772;background:#f7efec;border-radius:8px;padding:8px 10px}
 .protein-row.protein-unavailable b{color:#a53c30;font-size:.82rem;white-space:nowrap}
+
+/* V3.12 — boutons de catégories plus compacts */
+.category-row button{padding:8px 12px;font-size:.82rem}
+@media(max-width:620px){.category-row button{padding:7px 3px;font-size:.68rem;letter-spacing:-.02em}}
