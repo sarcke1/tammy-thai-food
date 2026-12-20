@@ -362,13 +362,13 @@ function renderMenu(category="Plats"){
 
           <div class="dish-title-row">
 
-            <div class="dish-title-copy"><h3>${d.id==="nems-maison" ? "1 nem maison façon thaï" : d.id==="spring" ? "1 rouleau de printemps" : d.id==="satay-poulet" ? "1 brochette de filet de poulet satay" : d.name}</h3></div>
+            <div class="dish-title-copy"><h3>${d.localId==="nems-maison" ? "1 nem maison façon thaï" : d.localId==="spring" ? "1 rouleau de printemps" : d.localId==="satay-poulet" ? "1 brochette de filet de poulet satay" : d.name}</h3></div>
 
             <span class="price">${euro(d.price)}</span>
 
           </div>
 
-          <p>${d.desc}</p>
+          <p>${["nems-maison","spring","satay-poulet"].includes(d.localId) ? String(d.desc||"").replace(/^Vendu à la pièce\.\s*/i,"") : d.desc}</p>
           ${sauceSelector(d)}
           ${sideSelector(d)}
           ${isNemsPromo(d) ? '<p class="promo-note">Offre : 4 achetés + 1 offert</p>' : isSatayPromo(d) ? '<p class="promo-note">Offre : les 3 pour 5 €</p>' : ""}
