@@ -34,3 +34,24 @@
 /* V3.11 — choix de protéine indisponible */
 .protein-row.protein-unavailable{opacity:.68;color:#8a7772;background:#f7efec;border-radius:8px;padding:8px 10px}
 .protein-row.protein-unavailable b{color:#a53c30;font-size:.82rem;white-space:nowrap}
+
+/* Mobile : catégories réparties sur deux colonnes pour une lecture claire. */
+@media(max-width:620px){
+  .category-row{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+    overflow:visible;
+    width:100%;
+    align-items:stretch;
+  }
+  .category-row button{
+    width:100%;
+    min-width:0;
+    min-height:56px;
+    padding:10px 8px;
+    white-space:normal;
+    line-height:1.2;
+    font-size:.82rem;
+  }
+}
