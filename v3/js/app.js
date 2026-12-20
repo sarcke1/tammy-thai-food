@@ -362,7 +362,7 @@ function renderMenu(category="Plats"){
 
           <div class="dish-title-row">
 
-            <div class="dish-title-copy"><h3>${d.name.replace(/^Nems maison/i, "Nem maison")}</h3>${["nems-maison","spring"].includes(d.id) ? '<div class="dish-subtitle">Vendu à la pièce</div>' : ""}</div>
+            <div class="dish-title-copy"><h3>${d.id==="nems-maison" ? "1 nem maison façon thaï" : d.id==="spring" ? "1 rouleau de printemps" : d.id==="satay-poulet" ? "1 brochette de filet de poulet satay" : d.name}</h3></div>
 
             <span class="price">${euro(d.price)}</span>
 
