@@ -12,18 +12,32 @@ function updateCheckoutVisibility() {
   cartContent.hidden=Boolean(getCart().length&&!checkoutForm.hidden);
 }
 
-function getEligibleColleagueDeliveryDates(now = new Date()) {
+function getColleagueDateBounds(now = new Date()) {
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const first = new Date(today);
   first.setDate(first.getDate() + (now.getHours() >= 18 ? 2 : 1));
   const last = new Date(today);
   last.setDate(last.getDate() + 6);
-  const dates = [];
-  for (const date = new Date(first); date <= last; date.setDate(date.getDate() + 1)) {
-    if ([1, 2, 4, 5].includes(date.getDay())) dates.push(new Date(date));
-  }
-  return dates;
+  return { first, last };
+}
+
+async function getEligibleColleagueDeliveryDates(now = new Date()) {
+  const { first, last } = getColleagueDateBounds(now);
+  const from = formatDateForDatabase(first);
+  const to = formatDateForDatabase(last);
+  const { data, error } = await supabase
+    .from("service_slots")
+    .select("service_date,start_time,end_time")
+    .eq("active", true)
+    .gte("service_date", from)
+    .lte("service_date", to)
+    .gte("start_time", "11:00:00")
+    .lte("end_time", "14:00:00")
+    .order("service_date");
+  if (error) throw new Error("Impossible de charger les ouvertures du midi : " + error.message);
+  const dates = [...new Set((data || []).map(slot => slot.service_date))];
+  return dates.map(value => new Date(value + "T12:00:00"));
 }
 
 function getPickupLabel(dateValue) {
@@ -42,20 +56,26 @@ function formatDateForDatabase(date) {
 async function refreshPickupLabel() {
   const select = checkoutForm?.querySelector('#pickup-date');
   if (!select) return;
-  const dates = getEligibleColleagueDeliveryDates();
-  if (!dates.length) {
-    select.innerHTML = '<option value="" selected disabled>Aucune livraison disponible cette semaine</option>';
-    select.disabled = true;
-    const details = checkoutForm.querySelector('#checkout-details');
-    if (details) details.hidden = true;
-    return;
+  select.disabled = true;
+  select.innerHTML = '<option value="" selected disabled>Vérification des ouvertures…</option>';
+  try {
+    const dates = await getEligibleColleagueDeliveryDates();
+    if (!dates.length) {
+      select.innerHTML = '<option value="" selected disabled>Aucun service du midi ouvert dans les 7 prochains jours</option>';
+      const details = checkoutForm.querySelector('#checkout-details');
+      if (details) details.hidden = true;
+      return;
+    }
+    select.innerHTML = '<option value="" selected disabled>Choisissez votre jour de livraison</option>' + dates.map(date => {
+      const value = formatDateForDatabase(date);
+      const label = getPickupLabel(value);
+      return '<option value="' + value + '">' + label + '</option>';
+    }).join('');
+    select.disabled = false;
+  } catch (error) {
+    select.innerHTML = '<option value="" selected disabled>Ouvertures indisponibles</option>';
+    select.title = error.message;
   }
-  select.innerHTML = '<option value="" selected disabled>Choisissez votre jour de livraison</option>' + dates.map(date => {
-    const value = formatDateForDatabase(date);
-    const label = getPickupLabel(value);
-    return '<option value="' + value + '">' + label + '</option>';
-  }).join('');
-  select.disabled = false;
   const details = checkoutForm.querySelector('#checkout-details');
   if (details) details.hidden = true;
 }
@@ -181,7 +201,9 @@ function mountCheckout() {
     submit.disabled = true;
     status.textContent = "Vérification des jours d’ouverture…";
     const pickupDateValue = String(formData.get("pickup_date") || "");
-    const eligibleDates = getEligibleColleagueDeliveryDates();
+    let eligibleDates;
+    try { eligibleDates = await getEligibleColleagueDeliveryDates(); }
+    catch (error) { status.textContent = error.message; submit.disabled = false; return; }
     if (!eligibleDates.some(date => formatDateForDatabase(date) === pickupDateValue)) {
       status.textContent = "Choisissez un jour de livraison disponible dans les 7 prochains jours. Les commandes doivent être passées avant 18 h la veille.";
       submit.disabled = false;
