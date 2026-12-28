@@ -14,21 +14,11 @@ let cleaningTasks = [];
 let cleaningTasksLoaded = false;
 let cleaningTasksLoading = false;
 const CLEANING_TASKS = [
- {id:'plans_inox',name:'Plans de travail et surfaces inox',frequency:'Après chaque utilisation',cycle:'each',days:0,method:'Retirer les denrées et résidus, nettoyer, rincer si demandé par la notice, désinfecter selon la notice, respecter le temps de contact et laisser sécher.'},
- {id:'ustensiles',name:'Ustensiles, couteaux, planches et petits matériels',frequency:'Après chaque utilisation',cycle:'each',days:0,method:'Démonter les éléments amovibles si nécessaire, retirer les résidus, laver, rincer, désinfecter selon la notice et sécher.'},
- {id:'wok_cuisson',name:'Wok, plaques et surfaces de cuisson',frequency:'Après chaque service',cycle:'service',days:0,method:'Mettre hors tension et laisser refroidir en sécurité, retirer les résidus et graisses, nettoyer sans immerger les éléments électriques.'},
- {id:'plonge',name:'Bac de plonge et égouttoir',frequency:'Après chaque service',cycle:'service',days:0,method:'Retirer les déchets, nettoyer les surfaces et robinets, rincer et laisser sécher.'},
- {id:'lave_mains',name:'Lave-mains et points de contact',frequency:'Après chaque service',cycle:'service',days:0,method:'Nettoyer et désinfecter le lave-mains, robinet et commandes. Réapprovisionner savon et essuie-mains.'},
- {id:'sol',name:'Sol, plinthes et évacuation accessible',frequency:'Après chaque service',cycle:'service',days:0,method:'Évacuer les déchets, dégraisser, brosser, rincer si prévu par la notice et évacuer l’eau. Ne pas projeter sur les denrées.'},
- {id:'poubelles',name:'Poubelles et couvercles',frequency:'Après chaque service',cycle:'service',days:0,method:'Retirer les sacs, éliminer les déchets, nettoyer puis désinfecter selon la notice et remettre un sac propre.'},
- {id:'bac_graisse',name:'Bac à graisse / récipient de déchets gras',frequency:'Après chaque service',cycle:'service',days:0,method:'Se protéger, retirer les déchets, nettoyer le bac et le remettre propre et sec.'},
- {id:'poignees',name:'Poignées, portes, interrupteurs et commandes',frequency:'Chaque jour',cycle:'daily',days:1,method:'Nettoyer puis désinfecter les points de contact. Pour les prises et éléments électriques, utiliser uniquement une méthode adaptée, sans pulvérisation.'},
- {id:'frigo',name:'Réfrigérateur : étagères, parois et poignées',frequency:'Chaque semaine et si souillure',cycle:'weekly',days:7,method:'Protéger et déplacer les denrées au froid, nettoyer les surfaces, rincer si requis, sécher et remettre les denrées rapidement. Contrôler l’état des joints.'},
- {id:'congelateur',name:'Congélateur : poignées, tiroirs et surfaces accessibles',frequency:'Chaque semaine et si souillure',cycle:'weekly',days:7,method:'Contrôler l’absence de souillure, nettoyer les surfaces accessibles selon la notice sans laisser remonter les produits en température.'},
- {id:'stockage',name:'Étagères, bacs et réserve sèche',frequency:'Chaque semaine',cycle:'weekly',days:7,method:'Retirer les produits, nettoyer les étagères et bacs, sécher avant remise en place et vérifier l’absence de nuisibles.'},
- {id:'murs',name:'Murs, plinthes et surfaces verticales',frequency:'Chaque semaine et si souillure',cycle:'weekly',days:7,method:'Nettoyer du haut vers le bas, rincer si la notice le demande et laisser sécher.'},
- {id:'hotte_filtres',name:'Hotte, filtres et surfaces extérieures',frequency:'Chaque semaine / selon encrassement',cycle:'weekly',days:7,method:'Mettre l’équipement à l’arrêt et suivre la notice du fabricant. Dégraisser les filtres démontables selon leur compatibilité.'},
- {id:'portes_approfondi',name:'Portes, encadrements et surfaces difficiles',frequency:'Chaque mois',cycle:'monthly',days:30,method:'Nettoyage approfondi des zones peu accessibles et vérification de leur état.'}
+ {id:'daily_complete',name:'Nettoyage journalier complet',frequency:'Chaque jour — fin de journée',cycle:'daily',days:1,method:'Plans et surfaces inox ; ustensiles, couteaux et planches ; wok, plaques et surfaces de cuisson refroidies ; plonge et égouttoir ; lave-mains ; poignées, portes, interrupteurs et commandes ; sols, plinthes et évacuation accessible ; poubelles et couvercles ; bac à graisse / déchets gras. Nettoyer puis désinfecter les surfaces en contact avec les aliments selon les notices. Réapprovisionner savon et essuie-mains.'},
+ {id:'weekly_complete',name:'Nettoyage hebdomadaire approfondi',frequency:'Chaque semaine',cycle:'weekly',days:7,method:'Réfrigérateur : étagères, parois, joints et poignées (déplacer les denrées au froid et remettre rapidement) ; congélateur : poignées, tiroirs et surfaces accessibles selon la notice ; étagères, bacs et réserve sèche ; murs et plinthes ; hotte, filtres et surfaces extérieures selon les instructions fabricant ; contrôle visuel des zones difficiles et des signes de nuisibles.'},
+ {id:'monthly_complete',name:'Nettoyage mensuel approfondi',frequency:'Chaque mois',cycle:'monthly',days:30,method:'Nettoyage approfondi des portes, encadrements, dessus et dessous des équipements accessibles, pieds et roulettes des meubles, zones derrière et sous les appareils déplaçables en sécurité, grilles et évacuations accessibles. Vérifier l’état des joints, surfaces, rangements et l’absence d’accumulation de graisse.'},
+ {id:'quarterly_complete',name:'Nettoyage trimestriel et contrôle général',frequency:'Tous les 3 mois',cycle:'quarterly',days:90,method:'Nettoyage approfondi des zones hautes et peu accessibles ; dégraissage approfondi de la hotte et des filtres selon la notice ; nettoyage des conduits ou éléments démontables uniquement si prévu et accessible ; contrôle de l’état des joints, siphons, grilles, zones derrière les équipements et protections contre les nuisibles. Faire intervenir un professionnel lorsque le démontage ou l’accès technique l’exige.'},
+ {id:'annual_complete',name:'Nettoyage annuel et révision du plan',frequency:'Une fois par an',cycle:'annual',days:365,method:'Nettoyage général approfondi des locaux et équipements accessibles ; examen de l’état des revêtements, joints, rangements, ventilation et protections anti-nuisibles ; vérification des notices et fiches techniques des produits ; révision des fréquences et méthodes du plan de nettoyage. Les opérations techniques de maintenance sont confiées à un professionnel si nécessaire.'}
 ];
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -104,10 +94,12 @@ function renderRecord(section){
       }
       return;
     }
-    recordEl.innerHTML = '<article class="haccp-form-card"><h3>🧹 Registre de nettoyage et désinfection</h3><p>Choisis le service, coche uniquement les opérations réellement effectuées puis renseigne le produit et les paramètres conformément à sa fiche technique.</p>'+
-      '<label>Service<select id="cleaning-service"><option value="end_day">Fin de journée</option><option value="before_open">Avant ouverture</option><option value="lunch">Après le service du midi</option><option value="dinner">Après le service du soir</option></select></label>'+
-      '<div class="cleaning-task-groups">'+(cleaningTasks.length ? cleaningTasks.map(task=>'<label class="haccp-check haccp-clean-task" data-clean-cycle="'+esc(task.cycle)+'"><input type="checkbox" name="clean_task" value="'+esc(task.id)+'"> <span><strong>'+esc(task.name)+'</strong><small>'+esc(task.frequency)+' · '+esc(task.method)+'</small><small>'+(task.last_done?'Dernière réalisation conforme : '+esc(task.last_done):'Aucune réalisation conforme enregistrée')+'</small></span></label>').join('') : '<p>Aucune tâche due pour ce service.</p>')+'</div>'+
-      (cleaningTasks.length ? '<label>Personne ayant effectué le nettoyage<input name="performed_by" required placeholder="Nom / initiales"></label><label>Produit utilisé<input name="product_used" required placeholder="Nom exact du produit"></label><label>Dilution / dosage indiqué sur la notice<input name="dilution" placeholder="Ex. dilution fabricant ou prêt à l’emploi"></label><label>Temps de contact (minutes)<input name="contact_time_minutes" type="number" min="0" step="0.5" placeholder="Selon la notice"></label><label>Résultat du contrôle<select name="result"><option value="done">Nettoyage réalisé et conforme</option><option value="nonconforming">Problème constaté après nettoyage</option><option value="not_done">Tâche non réalisée</option></select></label><label>Action corrective / motif si non conforme ou non réalisé<textarea name="corrective_action" rows="2"></textarea></label><label>Vérifié par (facultatif)<input name="verified_by"></label><label>Observations<textarea name="notes" rows="2"></textarea></label><p class="opening-help">Ne mélange jamais les produits. Respecte la dilution, le rinçage éventuel, les surfaces compatibles et le temps de contact de la notice. Conserve les fiches techniques et FDS des produits. Ne renseigne pas une durée générique si elle n’est pas indiquée par le fabricant.</p><button type="button" id="haccp-cleaning-save" class="primary">Enregistrer les tâches cochées</button>' : '')+'</article>';
+    const groupOrder=['daily','weekly','monthly','quarterly','annual'];
+    const groupLabels={daily:'À effectuer chaque jour',weekly:'À effectuer chaque semaine',monthly:'À effectuer chaque mois',quarterly:'À effectuer tous les 3 mois',annual:'À effectuer une fois par an'};
+    const groups=groupOrder.map(cycle=>({cycle,tasks:cleaningTasks.filter(task=>task.cycle===cycle)})).filter(group=>group.tasks.length);
+    recordEl.innerHTML = '<article class="haccp-form-card"><h3>🧹 Plan de nettoyage — tâches regroupées par échéance</h3><p>Une seule validation par échéance. Le nettoyage journalier regroupe toutes les opérations de fin de journée. Les tâches périodiques apparaissent lorsqu’elles arrivent à échéance.</p>'+
+      '<div class="cleaning-task-groups">'+(groups.length ? groups.map(group=>'<section class="cleaning-period-group"><h4>'+esc(groupLabels[group.cycle])+'</h4>'+group.tasks.map(task=>'<label class="haccp-check haccp-clean-task"><input type="checkbox" name="clean_task" value="'+esc(task.id)+'"><span><strong>'+esc(task.name)+'</strong><small>'+esc(task.method)+'</small><small>'+(task.last_done?'Dernière réalisation conforme : '+esc(task.last_done):'Aucune réalisation conforme enregistrée')+'</small></span></label>').join('')+'</section>').join('') : '<p>Aucune tâche périodique n’est actuellement échue.</p>')+'</div>'+
+      (groups.length ? '<label>Personne ayant effectué le nettoyage<input name="performed_by" required placeholder="Nom / initiales"></label><label>Produits utilisés<input name="product_used" required placeholder="Nom(s) exact(s) des produits utilisés"></label><label>Dilution / dosage selon les notices<input name="dilution" placeholder="Indiquer les dosages appliqués"></label><label>Temps de contact (minutes)<input name="contact_time_minutes" type="number" min="0" step="0.5" placeholder="Selon la notice"></label><label>Résultat du contrôle<select name="result"><option value="done">Nettoyage réalisé et conforme</option><option value="nonconforming">Problème constaté après nettoyage</option><option value="not_done">Tâche non réalisée</option></select></label><label>Action corrective / motif si non conforme ou non réalisé<textarea name="corrective_action" rows="2"></textarea></label><label>Vérifié par (facultatif)<input name="verified_by"></label><label>Observations<textarea name="notes" rows="2"></textarea></label><p class="opening-help">Ne mélange jamais les produits. Respecte les surfaces compatibles, la dilution, le rinçage éventuel et le temps de contact indiqués par chaque fabricant. Les périodicités proposées constituent le plan interne et doivent être adaptées si l’état réel des locaux ou des équipements le nécessite.</p><button type="button" id="haccp-cleaning-save" class="primary">Enregistrer les échéances cochées</button>' : '')+'</article>';
   }
 
   if(section === 'receipts'){
@@ -468,7 +460,7 @@ async function submitGeneric(form){
 }
 
 async function loadCleaningTasks(){
-  const {data,error}=await supabase.from('haccp_cleaning_logs').select('task_id,zone,cleaning_date,result,service_period').order('cleaning_date',{ascending:false});
+  const {data,error}=await supabase.from('haccp_cleaning_logs').select('task_id,zone,cleaning_date,result').order('cleaning_date',{ascending:false});
   if(error) throw error;
   const last={};
   for(const row of data||[]){
@@ -479,7 +471,7 @@ async function loadCleaningTasks(){
   cleaningTasks=CLEANING_TASKS.map(task=>{
     const d=last[task.id];
     const age=d?Math.floor((now-new Date(d+'T12:00:00'))/86400000):null;
-    const due=task.cycle==='each'||task.cycle==='service'||(task.cycle==='daily'?(!d||d<today()):(!d||age>=task.days));
+    const due=!d || age>=task.days;
     return {...task,last_done:d||null,due};
   }).filter(task=>task.due);
 }
@@ -510,7 +502,7 @@ async function saveCleaningTasks(){
       };
     });
     const {error}=await supabase.from('haccp_cleaning_logs').insert(rows); if(error)throw error;
-    status(checked.length+' opération(s) de nettoyage enregistrée(s).');
+    status(checked.length+' échéance(s) de nettoyage enregistrée(s).');
     await loadCleaningTasks(); cleaningTasksLoaded=true; renderRecord('cleaning');
   }catch(error){status('Erreur : '+error.message,true);}finally{if(button)button.disabled=false;}
 }
