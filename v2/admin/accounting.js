@@ -13,12 +13,9 @@ function dateRange(){
  return {start,end};
 }
 function isIncluded(o){
- if(o.sales_channel==='colleague')return o.status!=='cancelled';
- if(o.sales_channel!=='public')return false;
- return o.payment_status==='paid';
+ return o.sales_channel==='public' && o.payment_status==='paid';
 }
 function provider(o){
- if(o.sales_channel==='colleague')return 'Espèces — collègues';
  const p=String(o.payment_provider||'').toLowerCase();
  if(p==='cash')return 'Espèces';
  if(p==='stripe')return 'Carte bancaire';
@@ -36,9 +33,7 @@ function filteredExpenses(){
 function kpi(label,value){return '<div class="accounting-kpi"><span>'+safe(label)+'</span><strong>'+money(value)+'</strong></div>';}
 function render(){
  const periodOrders=filteredOrders(),periodExpenses=filteredExpenses();
- const colleague=periodOrders.filter(o=>o.sales_channel==='colleague'&&isIncluded(o));
- const pub=periodOrders.filter(o=>o.sales_channel==='public'&&isIncluded(o));
- const colleagueTotal=colleague.reduce((s,o)=>s+Number(o.total||0),0);
+ const pub=periodOrders.filter(isIncluded);
  const publicTotal=pub.reduce((s,o)=>s+Number(o.total||0),0);
  const expenseTotal=periodExpenses.reduce((s,e)=>s+Number(e.amount_ttc||0),0);
  const cashPublic=pub.filter(o=>provider(o)==='Espèces').reduce((s,o)=>s+Number(o.total||0),0);
@@ -47,17 +42,16 @@ function render(){
  const unknown=pub.filter(o=>provider(o)==='À régulariser');
  const refunded=periodOrders.filter(o=>o.sales_channel==='public'&&o.payment_status==='refunded').reduce((s,o)=>s+Number(o.total||0),0);
  $('#accounting-summary').innerHTML=[
-  kpi('CA collègues — espèces',colleagueTotal),kpi('CA clients V3',publicTotal),kpi('Dépenses saisies',expenseTotal),kpi('Résultat de gestion provisoire',colleagueTotal+publicTotal-expenseTotal)
+  kpi('CA clients V3',publicTotal),kpi('Dépenses saisies',expenseTotal),kpi('Résultat de gestion provisoire',publicTotal-expenseTotal)
  ].join('');
  const rows=[
-  ['V2 collègues — espèces',colleague.length,colleagueTotal],
   ['V3 — espèces',pub.filter(o=>provider(o)==='Espèces').length,cashPublic],
   ['V3 — carte bancaire',pub.filter(o=>provider(o)==='Carte bancaire').length,card],
   ['V3 — PayPal / autre',pub.filter(o=>provider(o)==='PayPal / autre').length,other],
   ['V3 — paiements à régulariser',unknown.length,unknown.reduce((s,o)=>s+Number(o.total||0),0)],
   ['V3 — remboursements signalés',periodOrders.filter(o=>o.sales_channel==='public'&&o.payment_status==='refunded').length,refunded]
  ];
- $('#accounting-sales').innerHTML='<h3>Recettes par origine et moyen de paiement</h3><p class="accounting-note">Les commandes V2 sont comptées en espèces selon votre consigne, indépendamment du statut de paiement enregistré. En V3, seules les commandes marquées payées sont incluses dans le chiffre d’affaires. Les remboursements sont isolés.</p><table class="accounting-table"><thead><tr><th>Origine / règlement</th><th>Commandes</th><th>Montant</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+safe(r[0])+'</td><td>'+r[1]+'</td><td>'+money(r[2])+'</td></tr>').join('')+'</tbody></table>'+(unknown.length?'<p class="accounting-alert">'+unknown.length+' commande(s) V3 payées ont un moyen de paiement non renseigné. Montant à régulariser : '+money(unknown.reduce((s,o)=>s+Number(o.total||0),0))+'.</p>':'');
+ $('#accounting-sales').innerHTML='<h3>Recettes V3 par moyen de paiement</h3><p class="accounting-note">Seules les commandes clients publiques V3 marquées payées sont incluses dans le chiffre d’affaires et les exports. Les commandes V2 « collègues » sont exclues de tous les totaux, tableaux et exports comptables. Les remboursements sont isolés.</p><table class="accounting-table"><thead><tr><th>Règlement</th><th>Commandes</th><th>Montant</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+safe(r[0])+'</td><td>'+r[1]+'</td><td>'+money(r[2])+'</td></tr>').join('')+'</tbody></table>'+(unknown.length?'<p class="accounting-alert">'+unknown.length+' commande(s) V3 payées ont un moyen de paiement non renseigné. Montant à régulariser : '+money(unknown.reduce((s,o)=>s+Number(o.total||0),0))+'.</p>':'');
  $('#accounting-expenses').innerHTML='<h3>Historique des dépenses — '+periodExpenses.length+'</h3>'+(periodExpenses.length?'<table class="accounting-table"><thead><tr><th>Date</th><th>Dépense</th><th>Règlement</th><th>Montant</th><th></th></tr></thead><tbody>'+periodExpenses.map(e=>'<tr><td>'+safe(e.expense_date)+'</td><td>'+safe(e.category)+'<br><span class="accounting-note">'+safe(e.description)+(e.supplier?' — '+safe(e.supplier):'')+'</span></td><td>'+safe(({cash:'Espèces',card:'Carte',transfer:'Virement',other:'Autre'})[e.payment_method]||e.payment_method)+'</td><td>'+money(e.amount_ttc)+'</td><td class="expense-row-actions"><button type="button" data-delete-expense="'+e.id+'">Supprimer</button></td></tr>').join('')+'</tbody></table>':'<p class="accounting-note">Aucune dépense sur cette période.</p>');
  renderProfitability(periodOrders);
  $('#accounting-expenses').querySelectorAll('[data-delete-expense]').forEach(b=>b.addEventListener('click',()=>deleteExpense(b.dataset.deleteExpense)));
