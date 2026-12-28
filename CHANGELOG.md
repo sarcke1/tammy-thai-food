@@ -819,3 +819,15 @@ Bootstrap DevOps.
 - Migration Supabase : supabase/migrations/20261228120000_haccp_product_repack_freeze_traceability.sql.
 - Fichiers : v2/admin/haccp.js, v2/admin/index.html, v2/admin/accounting.js.
 - V1 et parcours clients non modifiés. Tests navigateur PC/mobile restant à effectuer.
+
+
+## V2.05 — Suivi opérationnel nettoyage HACCP (2026-12-28)
+
+- Refonte de l'onglet Nettoyage : tâches par cycle après utilisation, après service, fin de journée, hebdomadaire et mensuel.
+- Liste adaptée à l'équipement et aux zones de la cuisine Tammy Thai Food.
+- Enregistrement individuel des tâches sélectionnées avec service, responsable, produit, dilution, temps de contact, résultat, actions correctives, vérificateur et observations.
+- Historique enrichi avec les données opérationnelles de chaque nettoyage.
+- Les instructions rappellent de suivre les notices/FDS et de ne pas inventer dilution ou temps de contact.
+- Migration Supabase : 20261228143000_haccp_cleaning_operational_tracking.sql.
+- Fichiers : v2/admin/haccp.js, v2/admin/index.html.
+- Tests PC/mobile restant à effectuer.
