@@ -110,6 +110,22 @@ function renderRecord(section){
     );
   }
 
+  if(section === 'product_movements'){
+    recordEl.innerHTML = '<article class="haccp-form-card"><h3>🔄 Réemballage, congélation et décongélation</h3><p>Chaque opération reste rattachée au lot fournisseur d’origine. N’indique une date limite interne que si elle est définie dans ton PMS.</p><div id="haccp-movement-form-loading">Chargement des lots réceptionnés…</div></article>';
+    loadMovementItems().then(items => {
+      if(currentRecordSection !== 'product_movements') return;
+      const options = items.map(item => '<option value="'+esc(item.id)+'" data-expiry="'+esc(item.expiry_date || '')+'">'+esc(item.product_name)+' — lot '+esc(item.lot_number || 'non renseigné')+' — '+esc(item.supplier || '')+' ('+esc(item.receipt_number || '')+')</option>').join('');
+      const target = $('#haccp-movement-form-loading');
+      if(!target) return;
+      target.outerHTML = items.length
+        ? '<form class="haccp-form" id="haccp-movement-form"><label>Produit / lot d’origine<select name="receipt_item_id" required><option value="">Sélectionner un lot réceptionné</option>'+options+'</select></label><label>Opération<select name="movement_type" required><option value="repack">Réemballage / portionnement</option><option value="freeze">Mise au congélateur</option><option value="thaw">Décongélation</option><option value="use">Utilisation du produit</option><option value="discard">Élimination / perte</option></select></label>'+field('operation_date','Date de l’opération','date','required value="'+today()+'"')+field('quantity','Quantité concernée','number','required min="0.001" step="0.001"')+'<label>Unité<select name="quantity_unit"><option value="kg">kg</option><option value="g">g</option><option value="L">L</option><option value="ml">ml</option><option value="piece">pièce(s)</option></select></label>'+field('packaging_type','Type d’emballage après opération')+field('internal_label','Référence / étiquette interne')+field('original_expiry_date','DLC/DDM d’origine','date')+field('internal_use_by','Date limite interne validée par le PMS','date')+field('storage_location','Emplacement (ex. congélateur, tiroir 2)')+textarea('notes','Observations / lien avec le lot d’origine')+'<p class="opening-help">Ne jamais prolonger automatiquement une DLC. La congélation ne rend pas un produit sûr si la chaîne du froid ou les conditions de congélation n’étaient pas maîtrisées.</p><button type="submit" class="primary">Enregistrer l’opération</button></form>'
+        : '<p>Aucun lot réceptionné disponible. Enregistre d’abord une réception de marchandises avec son numéro de lot.</p>';
+      const select = $('#haccp-movement-form select[name="receipt_item_id"]');
+      const expiry = $('#haccp-movement-form [name="original_expiry_date"]');
+      select?.addEventListener('change', () => { const selected=select.selectedOptions[0]; if(expiry && !expiry.value) expiry.value=selected?.dataset.expiry || ''; });
+    }).catch(error => status('Impossible de charger les lots : '+error.message,true));
+  }
+
   if(section === 'oil'){
     recordEl.innerHTML = '<article class="haccp-form-card"><h3>🛢️ Contrôle visuel de l’huile</h3><form class="haccp-form">'+
       '<label>Action<select name="oil_action"><option value="controle">Contrôle visuel</option><option value="mise_en_service">Mise en service</option><option value="changement">Changement d’huile</option></select></label>'+
@@ -211,6 +227,26 @@ async function loadConsult(section){
       });
     }
 
+    if(section === 'product_movements'){
+      const {data,error} = await supabase.from('haccp_product_movements')
+        .select('*,haccp_receipt_items(product_name,lot_number,expiry_date,haccp_receipts(receipt_number,supplier))')
+        .order('operation_at',{ascending:false}).limit(200);
+      if(error) throw error;
+      const labels={repack:'Réemballage / portionnement',freeze:'Mise au congélateur',thaw:'Décongélation',use:'Utilisation',discard:'Élimination / perte'};
+      consultEl.innerHTML = historyRows(data, row => {
+        const item=row.haccp_receipt_items||{}, receipt=item.haccp_receipts||{};
+        return '<strong>'+esc(item.product_name||'Produit')+'</strong> — '+esc(labels[row.movement_type]||row.movement_type)+
+          '<br><small>Lot fournisseur : '+esc(item.lot_number||'non renseigné')+' · '+esc(receipt.supplier||'')+' · Réception '+esc(receipt.receipt_number||'')+'</small>'+
+          '<br>Quantité : '+esc(row.quantity)+' '+esc(row.quantity_unit)+' · Opération : '+esc(row.operation_at ? localDate(row.operation_at) : '')+
+          (row.original_expiry_date?' · DLC/DDM d’origine : '+esc(row.original_expiry_date):'')+
+          (row.internal_use_by?' · Date limite interne : '+esc(row.internal_use_by):'')+
+          (row.storage_location?' · Emplacement : '+esc(row.storage_location):'')+
+          (row.packaging_type?'<br>Emballage : '+esc(row.packaging_type):'')+
+          (row.internal_label?'<br>Étiquette interne : '+esc(row.internal_label):'')+
+          (row.notes?'<br>Notes : '+esc(row.notes):'');
+      });
+    }
+
     if(section === 'oil'){
       const {data,error} = await supabase.from('haccp_oil_logs').select('*').order('action_at',{ascending:false}).limit(100);
       if(error) throw error;
@@ -307,9 +343,42 @@ async function submitReceipt(form){
   }
 }
 
+async function loadMovementItems(){
+  const {data,error}=await supabase.from('haccp_receipt_items')
+    .select('id,product_name,lot_number,expiry_date,haccp_receipts(receipt_number,supplier)')
+    .order('created_at',{ascending:false}).limit(300);
+  if(error) throw error;
+  return (data||[]).map(item=>({...item,receipt_number:item.haccp_receipts?.receipt_number||'',supplier:item.haccp_receipts?.supplier||''}));
+}
+
+async function submitProductMovement(form){
+  const itemId=formValue(form,'receipt_item_id');
+  const quantity=numberValue(form,'quantity');
+  if(!itemId || !Number.isFinite(quantity) || quantity<=0) throw new Error('Sélectionne un lot et indique une quantité valide.');
+  const movementType=formValue(form,'movement_type');
+  const originalExpiry=formValue(form,'original_expiry_date')||null;
+  const internalUseBy=formValue(form,'internal_use_by')||null;
+  if(internalUseBy && !originalExpiry) throw new Error('Renseigne la DLC/DDM d’origine avant la date limite interne.');
+  const {error}=await supabase.from('haccp_product_movements').insert({
+    receipt_item_id:itemId,
+    movement_type:movementType,
+    operation_at:new Date(formValue(form,'operation_date')+'T12:00:00').toISOString(),
+    quantity,
+    quantity_unit:formValue(form,'quantity_unit'),
+    packaging_type:formValue(form,'packaging_type')||null,
+    internal_label:formValue(form,'internal_label')||null,
+    original_expiry_date:originalExpiry,
+    internal_use_by:internalUseBy,
+    storage_location:formValue(form,'storage_location')||null,
+    notes:formValue(form,'notes')||null
+  });
+  if(error) throw error;
+}
+
 async function submitGeneric(form){
   const section = currentRecordSection;
   if(section === 'temperatures') return submitTemperature(form);
+  if(section === 'product_movements') return submitProductMovement(form);
   if(section === 'receipts') {
     const type=formValue(form,'product_temperature_type');
     if(type!=='ambient' && numberValue(form,'temperature_c')===null) throw new Error('La température est obligatoire pour un produit réfrigéré ou surgelé.');
