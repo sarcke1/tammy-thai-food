@@ -758,3 +758,16 @@ Promo
 - Ajout de traductions préfixées pour les textes variables (compteurs, erreurs et messages avec valeurs dynamiques), afin de conserver les nombres et horaires.
 - Seul le moteur `v2/admin/i18n.js` est modifié fonctionnellement ; le paramètre de cache de `v2/admin/index.html` est actualisé. Aucun changement de logique de commande, aucune donnée Supabase, aucun site client, V1 inchangée.
 - Syntaxe JavaScript vérifiée. Vérification visuelle navigateur PC/mobile et relecture native thaï encore nécessaires avant stabilisation.
+
+
+## V2.04 — Traçabilité HACCP et périmètre comptable V3 uniquement (2026-12-28)
+
+- Module HACCP : ajout d'un journal chronologique des opérations de réemballage/portionnement, congélation, décongélation, utilisation et élimination.
+- Chaque mouvement référence obligatoirement une ligne de réception existante (haccp_receipt_items) afin de conserver le fournisseur, le numéro de réception, le lot d'origine et la DLC/DDM d'origine.
+- Enregistrement de la quantité, unité, date d'opération, type d'emballage, étiquette interne, date limite interne validée par le PMS et emplacement de stockage.
+- Aucun délai de conservation n'est calculé ou prérempli automatiquement : les dates internes doivent être définies dans le PMS selon le produit et le procédé réellement maîtrisé.
+- Table Supabase haccp_product_movements, index par lot/date, RLS réservée aux administrateurs.
+- Comptabilité : seules les commandes sales_channel = public avec payment_status = paid entrent dans le chiffre d'affaires, les indicateurs, la rentabilité et les exports CSV. Les commandes V2 collègues sont exclues de tous les résultats comptables. Les dépenses restent communes.
+- Fichiers modifiés : v2/admin/haccp.js, v2/admin/index.html, v2/admin/accounting.js, migration supabase/migrations/20261228120000_haccp_product_repack_freeze_traceability.sql.
+- Migration appliquée au projet Supabase ugarjrbtvwbwppfeusgd.
+- V1 et les sites clients V2/V3 non modifiés. Essais fonctionnels dans l'administration et validation PC/mobile encore nécessaires avant stabilisation.
