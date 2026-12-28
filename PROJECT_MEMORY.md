@@ -771,3 +771,15 @@ Promo
 - Fichiers modifiés : v2/admin/haccp.js, v2/admin/index.html, v2/admin/accounting.js, migration supabase/migrations/20261228120000_haccp_product_repack_freeze_traceability.sql.
 - Migration appliquée au projet Supabase ugarjrbtvwbwppfeusgd.
 - V1 et les sites clients V2/V3 non modifiés. Essais fonctionnels dans l'administration et validation PC/mobile encore nécessaires avant stabilisation.
+
+
+## V2.05 — Registre opérationnel de nettoyage et désinfection (2026-12-28)
+
+- Le module Nettoyage ne se limite plus à cocher une liste : tâches classées par fréquence et cycle (après utilisation, après service, fin de journée, hebdomadaire, mensuel).
+- Périmètre adapté à la cuisine Tammy Thai Food : inox, ustensiles/planches, wok et cuisson, plonge, lave-mains, sols, poubelles, bac à graisse, points de contact, réfrigérateur, congélateur, stockage, murs et hotte/filtres.
+- Chaque enregistrement conserve la tâche, la date, le service, l'opérateur, le produit exact, la dilution, le temps de contact, le résultat, les actions correctives, le vérificateur et les observations.
+- Les tâches non conformes ou non réalisées exigent un motif/action corrective. L'historique affiche les détails par opération.
+- Les paramètres de dilution, rinçage et temps de contact doivent provenir de la notice du produit réellement utilisé ; aucune valeur universelle n'est imposée.
+- Migration Supabase : supabase/migrations/20261228143000_haccp_cleaning_operational_tracking.sql.
+- Fichiers modifiés : v2/admin/haccp.js, v2/admin/index.html.
+- Tests navigateur PC/mobile et contrôle de cohérence des fréquences restant à effectuer avant stabilisation.
