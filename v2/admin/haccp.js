@@ -91,7 +91,7 @@ function renderRecord(section){
 
   if(section === 'cleaning'){
     recordEl.innerHTML = '<article class="haccp-form-card"><h3>🧹 Registre de nettoyage et désinfection</h3><p>Choisis le service, coche uniquement les opérations réellement effectuées puis renseigne le produit et les paramètres conformément à sa fiche technique.</p>'+
-      '<label>Service<select id="cleaning-service"><option value="before_open">Avant ouverture</option><option value="lunch">Après le service du midi</option><option value="dinner">Après le service du soir</option><option value="end_day">Fin de journée</option></select></label>'+
+      '<label>Service<select id="cleaning-service"><option value="end_day">Fin de journée</option><option value="before_open">Avant ouverture</option><option value="lunch">Après le service du midi</option><option value="dinner">Après le service du soir</option></select></label>'+
       '<div class="cleaning-task-groups">'+(cleaningTasks.length ? cleaningTasks.map(task=>'<label class="haccp-check haccp-clean-task" data-clean-cycle="'+esc(task.cycle)+'"><input type="checkbox" name="clean_task" value="'+esc(task.id)+'"> <span><strong>'+esc(task.name)+'</strong><small>'+esc(task.frequency)+' · '+esc(task.method)+'</small><small>'+(task.last_done?'Dernière réalisation conforme : '+esc(task.last_done):'Aucune réalisation conforme enregistrée')+'</small></span></label>').join('') : '<p>Aucune tâche due pour ce service.</p>')+'</div>'+
       (cleaningTasks.length ? '<label>Personne ayant effectué le nettoyage<input name="performed_by" required placeholder="Nom / initiales"></label><label>Produit utilisé<input name="product_used" required placeholder="Nom exact du produit"></label><label>Dilution / dosage indiqué sur la notice<input name="dilution" placeholder="Ex. dilution fabricant ou prêt à l’emploi"></label><label>Temps de contact (minutes)<input name="contact_time_minutes" type="number" min="0" step="0.5" placeholder="Selon la notice"></label><label>Résultat du contrôle<select name="result"><option value="done">Nettoyage réalisé et conforme</option><option value="nonconforming">Problème constaté après nettoyage</option><option value="not_done">Tâche non réalisée</option></select></label><label>Action corrective / motif si non conforme ou non réalisé<textarea name="corrective_action" rows="2"></textarea></label><label>Vérifié par (facultatif)<input name="verified_by"></label><label>Observations<textarea name="notes" rows="2"></textarea></label><p class="opening-help">Ne mélange jamais les produits. Respecte la dilution, le rinçage éventuel, les surfaces compatibles et le temps de contact de la notice. Conserve les fiches techniques et FDS des produits. Ne renseigne pas une durée générique si elle n’est pas indiquée par le fabricant.</p><button type="button" id="haccp-cleaning-save" class="primary">Enregistrer les tâches cochées</button>' : '')+'</article>';
   }
@@ -474,10 +474,11 @@ async function saveCleaningTasks(){
   const checked=[...recordEl.querySelectorAll('input[name="clean_task"]:checked')];
   if(!checked.length){status('Coche au moins une tâche réellement effectuée.',true);return;}
   const service=recordEl.querySelector('#cleaning-service')?.value||'end_day';
-  const performedBy=formValue(recordEl,'performed_by');
-  const product=formValue(recordEl,'product_used');
-  const result=formValue(recordEl,'result')||'done';
-  const corrective=formValue(recordEl,'corrective_action');
+  const value=name=>String(recordEl.querySelector('[name="'+name+'"]')?.value||'').trim();
+  const performedBy=value('performed_by');
+  const product=value('product_used');
+  const result=value('result')||'done';
+  const corrective=value('corrective_action');
   if(!performedBy || !product){status('Renseigne la personne et le produit utilisé.',true);return;}
   if(result!=='done'&&!corrective){status('Renseigne le motif ou l’action corrective.',true);return;}
   const button=$('#haccp-cleaning-save'); if(button)button.disabled=true;
@@ -488,10 +489,10 @@ async function saveCleaningTasks(){
       return {
         cleaning_date:date,task_id:task.id,zone:task.name,frequency:task.frequency,
         method_or_product:task.method,service_period:service,performed_by:performedBy,
-        product_used:product,dilution:formValue(recordEl,'dilution')||null,
-        contact_time_minutes:numberValue(recordEl,'contact_time_minutes'),
-        result,corrective_action:corrective||null,verified_by:formValue(recordEl,'verified_by')||null,
-        notes:formValue(recordEl,'notes')||null,validated:result==='done'
+        product_used:product,dilution:value('dilution')||null,
+        contact_time_minutes:value('contact_time_minutes')===''?null:Number(value('contact_time_minutes')),
+        result,corrective_action:corrective||null,verified_by:value('verified_by')||null,
+        notes:value('notes')||null,validated:result==='done'
       };
     });
     const {error}=await supabase.from('haccp_cleaning_logs').insert(rows); if(error)throw error;
