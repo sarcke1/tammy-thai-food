@@ -807,3 +807,15 @@ Bootstrap DevOps.
 - Fichiers : `v2/admin/index.html`, `v2/admin/admin.css`, ajout de `v2/admin/haccp.js`, migration `supabase/migrations/20261112160000_haccp_temperature_tracking.sql`.
 - V1 et les sites clients V2/V3 ne sont pas modifiés. L’administration commune reste utilisée par les deux circuits.
 - Tests navigateur PC/mobile à effectuer avant de déclarer cette version stable.
+
+
+## V2.04 — HACCP réemballage/congélation et comptabilité V3 uniquement (2026-12-28)
+
+- Ajout du registre des mouvements de produits dans l'administration HACCP : réemballage/portionnement, congélation, décongélation, utilisation et élimination.
+- Chaque mouvement reste rattaché à un produit réceptionné et conserve le lien au lot fournisseur d'origine, au fournisseur et au numéro de réception.
+- Saisie de la quantité, de l'unité, de la date, de l'emballage, de l'étiquette interne, de la DLC/DDM d'origine, de la date limite interne validée par le PMS et de l'emplacement.
+- Aucun délai de conservation n'est inventé ou calculé automatiquement.
+- Comptabilité : exclusion complète des commandes V2 collègues. Seules les commandes publiques V3 payées alimentent le CA, le résultat, la rentabilité et les exports CSV. Les dépenses restent communes.
+- Migration Supabase : supabase/migrations/20261228120000_haccp_product_repack_freeze_traceability.sql.
+- Fichiers : v2/admin/haccp.js, v2/admin/index.html, v2/admin/accounting.js.
+- V1 et parcours clients non modifiés. Tests navigateur PC/mobile restant à effectuer.
