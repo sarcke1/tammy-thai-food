@@ -831,3 +831,11 @@ Bootstrap DevOps.
 - Migration Supabase : 20261228143000_haccp_cleaning_operational_tracking.sql.
 - Fichiers : v2/admin/haccp.js, v2/admin/index.html.
 - Tests PC/mobile restant à effectuer.
+
+
+## V2.06 — Plan de nettoyage groupé par échéance
+
+- Nettoyage journalier regroupé en une seule tâche globale.
+- Nettoyage hebdomadaire, mensuel, trimestriel et annuel regroupés chacun en une tâche avec détail des opérations incluses.
+- Réapparition des tâches selon leur échéance après validation conforme.
+- Fichiers : v2/admin/haccp.js, v2/admin/index.html. Tests PC/mobile à réaliser.
