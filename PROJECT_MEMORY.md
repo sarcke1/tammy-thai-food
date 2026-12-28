@@ -783,3 +783,13 @@ Promo
 - Migration Supabase : supabase/migrations/20261228143000_haccp_cleaning_operational_tracking.sql.
 - Fichiers modifiés : v2/admin/haccp.js, v2/admin/index.html.
 - Tests navigateur PC/mobile et contrôle de cohérence des fréquences restant à effectuer avant stabilisation.
+
+
+## V2.06 — Plan de nettoyage groupé par échéance (2026-12-28)
+
+- Le registre est réorganisé en cinq tâches globales : nettoyage journalier complet, hebdomadaire approfondi, mensuel approfondi, trimestriel et annuel.
+- Chaque tâche regroupe ses zones et opérations dans une seule case à cocher, avec détail des éléments à traiter.
+- Une échéance n'est proposée à nouveau qu'après sa périodicité interne (1, 7, 30, 90 ou 365 jours) à compter de la dernière validation conforme.
+- Les paramètres des produits restent ceux des notices fabricant ; les périodicités sont un plan interne à adapter selon l'état des locaux et équipements.
+- Fichiers modifiés : v2/admin/haccp.js et v2/admin/index.html. Aucune modification V1.
+- Vérification fonctionnelle navigateur PC/mobile restant à effectuer.
