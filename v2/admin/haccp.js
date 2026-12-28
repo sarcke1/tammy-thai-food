@@ -11,6 +11,8 @@ let currentMode = 'record';
 let currentRecordSection = 'temperatures';
 let currentConsultSection = 'temperatures';
 let cleaningTasks = [];
+let cleaningTasksLoaded = false;
+let cleaningTasksLoading = false;
 const CLEANING_TASKS = [
  {id:'plans_inox',name:'Plans de travail et surfaces inox',frequency:'Après chaque utilisation',cycle:'each',days:0,method:'Retirer les denrées et résidus, nettoyer, rincer si demandé par la notice, désinfecter selon la notice, respecter le temps de contact et laisser sécher.'},
  {id:'ustensiles',name:'Ustensiles, couteaux, planches et petits matériels',frequency:'Après chaque utilisation',cycle:'each',days:0,method:'Démonter les éléments amovibles si nécessaire, retirer les résidus, laver, rincer, désinfecter selon la notice et sécher.'},
@@ -90,6 +92,18 @@ function renderRecord(section){
 
 
   if(section === 'cleaning'){
+    if(!cleaningTasksLoaded){
+      recordEl.innerHTML = '<div class="availability-empty">Chargement du plan de nettoyage…</div>';
+      if(!cleaningTasksLoading){
+        cleaningTasksLoading = true;
+        loadCleaningTasks().then(() => {
+          cleaningTasksLoaded = true;
+          if(currentRecordSection === 'cleaning') renderRecord('cleaning');
+        }).catch(error => status('Impossible de charger le plan de nettoyage : '+error.message,true))
+          .finally(() => { cleaningTasksLoading = false; });
+      }
+      return;
+    }
     recordEl.innerHTML = '<article class="haccp-form-card"><h3>🧹 Registre de nettoyage et désinfection</h3><p>Choisis le service, coche uniquement les opérations réellement effectuées puis renseigne le produit et les paramètres conformément à sa fiche technique.</p>'+
       '<label>Service<select id="cleaning-service"><option value="end_day">Fin de journée</option><option value="before_open">Avant ouverture</option><option value="lunch">Après le service du midi</option><option value="dinner">Après le service du soir</option></select></label>'+
       '<div class="cleaning-task-groups">'+(cleaningTasks.length ? cleaningTasks.map(task=>'<label class="haccp-check haccp-clean-task" data-clean-cycle="'+esc(task.cycle)+'"><input type="checkbox" name="clean_task" value="'+esc(task.id)+'"> <span><strong>'+esc(task.name)+'</strong><small>'+esc(task.frequency)+' · '+esc(task.method)+'</small><small>'+(task.last_done?'Dernière réalisation conforme : '+esc(task.last_done):'Aucune réalisation conforme enregistrée')+'</small></span></label>').join('') : '<p>Aucune tâche due pour ce service.</p>')+'</div>'+
@@ -497,7 +511,7 @@ async function saveCleaningTasks(){
     });
     const {error}=await supabase.from('haccp_cleaning_logs').insert(rows); if(error)throw error;
     status(checked.length+' opération(s) de nettoyage enregistrée(s).');
-    await loadCleaningTasks(); renderRecord('cleaning');
+    await loadCleaningTasks(); cleaningTasksLoaded=true; renderRecord('cleaning');
   }catch(error){status('Erreur : '+error.message,true);}finally{if(button)button.disabled=false;}
 }
 
