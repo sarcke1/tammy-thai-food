@@ -60,8 +60,9 @@ async function loadProductsFromSupabase(){
   const proteinStatus=new Map((proteinResult.data||[]).map(p=>[String(p.protein_name).trim().toLocaleLowerCase("fr-FR"),p.available!==false]));
   const isProteinAvailable=name=>proteinStatus.get(String(name||"").trim().toLocaleLowerCase("fr-FR"))!==false;
   const activeNames=new Set(data.map(p=>String(p.name||"").trim().toLocaleLowerCase("fr-FR")));
+  const localDrinkIds=new Set(localDishes.filter(d=>d.category==="Boissons").map(d=>d.id));
   const nextDishes=data
-    .filter(product => product.product_categories?.name !== "Enfants")
+    .filter(product => product.product_categories?.name !== "Enfants" && !localDrinkIds.has(product.id))
     .map(product=>{
       const local=localDishes.find(d=>d.name.trim().toLocaleLowerCase("fr-FR")===product.name.trim().toLocaleLowerCase("fr-FR"));
       const options=Array.isArray(product.protein_options)&&product.protein_options.length ? product.protein_options : (local?.proteinOptions||[]);
@@ -98,12 +99,16 @@ async function loadProductsFromSupabase(){
       return true;
     })
     .sort((a,b)=>(categoryOrder[a.category]||99)-(categoryOrder[b.category]||99)||a.menuPosition-b.menuPosition);
-  dishes=nextDishes;
+  // Les boissons restent pilotées par le catalogue local (prix, choix et visuel),
+  // même si des anciennes lignes Boissons existent encore dans Supabase.
+  const localDrinks=localDishes.filter(d=>d.category==="Boissons");
+  dishes=[...nextDishes,...localDrinks].sort((a,b)=>(categoryOrder[a.category]||99)-(categoryOrder[b.category]||99)||(a.menuPosition??localDishes.indexOf(a))-(b.menuPosition??localDishes.indexOf(b)));
   getCart().forEach(item=>{
     const name=String(item.name||"").trim().toLocaleLowerCase("fr-FR");
     const local=localDishes.find(d=>d.name.trim().toLocaleLowerCase("fr-FR")===name);
     const protein=item.protein || local?.fixedProtein || (local?.id==="tom-kha-kai" ? "Poulet" : "");
-    if(!activeNames.has(name) || (protein && !isProteinAvailable(protein))){
+    const isLocalDrink=localDishes.some(d=>d.category==="Boissons" && d.name.trim().toLocaleLowerCase("fr-FR")===name);
+    if(!isLocalDrink && (!activeNames.has(name) || (protein && !isProteinAvailable(protein)))){
       removeItem(item.key);
     }
   });
@@ -206,7 +211,7 @@ function proteinSelector(dish){
   const state=getState(dish);
   return `
     <div class="spice-box protein-box">
-      <div class="spice-box-title">Choix</div>
+      <div class="spice-box-title">${dish.category==="Boissons" ? "Choix des boissons" : "Choix"}</div>
       ${dish.proteinOptions.map(option=>{
         const unavailable=dish.unavailableProteins?.includes(option);
         if(unavailable)return `<div class="spice-row protein-row protein-unavailable"><span>${option}</span><b>Indisponible</b></div>`;
@@ -324,7 +329,7 @@ function renderMenu(category="Plats"){
     const state=getState(d);
 
     return `
-      <article class="dish-card" data-dish-id="${d.id}">
+      <article class="dish-card" data-dish-id="${d.id}" data-category="${d.category}">
 
         <div class="dish-photo" style="${photoStyle(d)}">
 
