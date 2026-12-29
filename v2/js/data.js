@@ -167,11 +167,11 @@ export const dishes = [
 
   {
     id:"riz-thai-accompagnement",
-    name:"Portion de riz thaï",
+    name:"Riz nature",
     price:2,
     category:"Entrées & accompagnements",
     emoji:"🍚",
-    desc:"Portion supplémentaire de riz thaï nature.",
+    desc:"Portion individuelle de riz thaï nature, servie en accompagnement.",
     spicy:false,
     cartAdjustable:true
   },
