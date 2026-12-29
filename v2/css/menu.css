@@ -55,3 +55,9 @@
     font-size:.82rem;
   }
 }
+
+
+/* V2.XX — Fiche de sélection groupée des boissons */
+.dish-card[data-category="Boissons"] .protein-box .spice-box-title{margin-bottom:7px}
+.dish-card[data-category="Boissons"] .protein-row{padding:7px 0}
+.dish-card[data-category="Boissons"] .dish-card-body>p{min-height:0}
