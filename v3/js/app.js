@@ -1,7 +1,7 @@
-// ===== TAMMY THAI FOOD V3.10 =====
+// ===== TAMMY THAI FOOD V3.13 =====
 // UI Renderer + Event Wiring
 
-import { dishes as localDishes } from "./data.js?v=20261229-02";
+import { dishes as localDishes } from "./data.js?v=20261229-05";
 import { spiceLabel } from "./spice.js";
 import { supabase } from "./supabase.js";
 import {
@@ -62,6 +62,7 @@ async function loadProductsFromSupabase(){
   const isProteinAvailable=name=>proteinStatus.get(String(name||"").trim().toLocaleLowerCase("fr-FR"))!==false;
   const activeNames=new Set(data.map(p=>String(p.name||"").trim().toLocaleLowerCase("fr-FR")));
   const nextDishes=data
+    .filter(product => product.product_categories?.name !== "Enfants" && product.product_categories?.name !== "Boissons")
     .map(product=>{
       const local=localDishes.find(d=>d.name.trim().toLocaleLowerCase("fr-FR")===product.name.trim().toLocaleLowerCase("fr-FR"));
       const options=Array.isArray(product.protein_options)&&product.protein_options.length ? product.protein_options : (local?.proteinOptions||[]);
@@ -98,12 +99,15 @@ async function loadProductsFromSupabase(){
       return true;
     })
     .sort((a,b)=>(categoryOrder[a.category]||99)-(categoryOrder[b.category]||99)||a.menuPosition-b.menuPosition);
-  dishes=nextDishes;
+  // Les boissons restent pilotées par le catalogue local, même si d'anciennes lignes existent dans Supabase.
+  const localDrinks=localDishes.filter(d=>d.category==="Boissons");
+  dishes=[...nextDishes,...localDrinks].sort((a,b)=>(categoryOrder[a.category]||99)-(categoryOrder[b.category]||99)||(a.menuPosition??localDishes.indexOf(a))-(b.menuPosition??localDishes.indexOf(b)));
   getCart().forEach(item=>{
     const name=String(item.name||"").trim().toLocaleLowerCase("fr-FR");
     const local=localDishes.find(d=>d.name.trim().toLocaleLowerCase("fr-FR")===name);
     const protein=item.protein || local?.fixedProtein || (local?.id==="tom-kha-kai" ? "Poulet" : local?.id==="soupe-nouille-boeuf" ? "Bœuf" : "");
-    if(!activeNames.has(name) || (protein && !isProteinAvailable(protein))){
+    const isLocalDrink=localDishes.some(d=>d.category==="Boissons" && d.name.trim().toLocaleLowerCase("fr-FR")===name);
+    if(!isLocalDrink && (!activeNames.has(name) || (protein && !isProteinAvailable(protein)))){
       removeItem(item.key);
     }
   });
@@ -226,7 +230,7 @@ function proteinSelector(dish){
   const state=getState(dish);
   return `
     <div class="spice-box protein-box">
-      <div class="spice-box-title">Choix</div>
+      <div class="spice-box-title">${dish.category==="Boissons" ? "Choix des boissons" : "Choix"}</div>
       ${dish.proteinOptions.map(option=>{
         const unavailable=dish.unavailableProteins?.includes(option);
         if(unavailable)return `<div class="spice-row protein-row protein-unavailable"><span>${option}</span><b>Indisponible</b></div>`;
