@@ -1,7 +1,7 @@
 // ===== TAMMY THAI FOOD V3.10 =====
 // UI Renderer + Event Wiring
 
-import { dishes as localDishes } from "./data.js?v=20261229-02";
+import { dishes as localDishes } from "./data.js?v=20261229-04";
 import { spiceLabel } from "./spice.js";
 import { supabase } from "./supabase.js";
 import {
@@ -62,7 +62,7 @@ async function loadProductsFromSupabase(){
   const activeNames=new Set(data.map(p=>String(p.name||"").trim().toLocaleLowerCase("fr-FR")));
   const localDrinkIds=new Set(localDishes.filter(d=>d.category==="Boissons").map(d=>d.id));
   const nextDishes=data
-    .filter(product => product.product_categories?.name !== "Enfants" && !localDrinkIds.has(product.id))
+    .filter(product => product.product_categories?.name !== "Enfants" && product.product_categories?.name !== "Boissons" && !localDrinkIds.has(product.id))
     .map(product=>{
       const local=localDishes.find(d=>d.name.trim().toLocaleLowerCase("fr-FR")===product.name.trim().toLocaleLowerCase("fr-FR"));
       const options=Array.isArray(product.protein_options)&&product.protein_options.length ? product.protein_options : (local?.proteinOptions||[]);
