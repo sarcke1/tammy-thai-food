@@ -177,10 +177,7 @@ export const dishes = [
     cartAdjustable:true
   },
 
-  { id:"coca-classique-33", name:"Coca-Cola classique 33 cl", price:1.5, category:"Boissons", emoji:"🥤", photo:"Coca 33.png", desc:"Coca-Cola classique — canette de 33 cl.", spicy:false },
-  { id:"coca-zero-33", name:"Coca-Cola Zero 33 cl", price:1.5, category:"Boissons", emoji:"🥤", photo:"Coca zero 33.png", desc:"Coca-Cola Zero — canette de 33 cl.", spicy:false },
-  { id:"ice-tea-peche-33", name:"Lipton Ice Tea pêche 33 cl", price:1.5, category:"Boissons", emoji:"🧋", photo:"Ice tea lipton 33.png", desc:"Lipton Ice Tea pêche — canette de 33 cl.", spicy:false },
-  { id:"oasis-tropical-33", name:"Oasis Tropical 33 cl", price:1.5, category:"Boissons", emoji:"🥤", photo:"Oasis tropical 33.png", desc:"Oasis Tropical — canette de 33 cl.", spicy:false },
+  { id:"boissons", name:"1 boisson", price:2, category:"Boissons", emoji:"🥤", photo:"Boissons.png", desc:"Choisissez vos boissons parmi notre sélection.", spicy:false, proteinOptions:["Coca-Cola 33 cl","Coca-Cola zéro 33 cl","Ice tea 33 cl","Oasis tropical 33 cl","Eau 50 cl"] },
 
 ];
 
