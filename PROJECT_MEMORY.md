@@ -793,3 +793,14 @@ Promo
 - Les paramètres des produits restent ceux des notices fabricant ; les périodicités sont un plan interne à adapter selon l'état des locaux et équipements.
 - Fichiers modifiés : v2/admin/haccp.js et v2/admin/index.html. Aucune modification V1.
 - Vérification fonctionnelle navigateur PC/mobile restant à effectuer.
+
+
+## 2026-12-29 — Accompagnement riz nature à 2 € (V2/V3)
+
+- Vérification préalable : aucun produit riz nature / portion de riz n'était présent dans `public.products`, malgré une entrée locale incomplète dans `v2/js/data.js` et `v3/js/data.js`.
+- Création d'un seul produit actif Supabase `Riz nature`, catégorie Entrées, prix V2 `price=2.00` et prix client V3 `public_price=2.00`.
+- Harmonisation des entrées locales V2/V3 sur le nom exact `Riz nature`, avec description claire de l'accompagnement.
+- Cache des modules de données actualisé dans V2/V3 pour éviter le chargement d'anciennes valeurs.
+- Fichiers modifiés : `v2/js/data.js`, `v3/js/data.js`, `v2/js/app.js`, `v3/js/app.js`, `v2/index.html`, `v3/index.html`.
+- Aucune modification V1, panier, calcul de prix, checkout ou commande. Vérification navigateur PC/mobile requise.
+- La photo fournie doit encore être publiée dans le dépôt et associée au produit ; le produit est pour le moment sans image Supabase.
