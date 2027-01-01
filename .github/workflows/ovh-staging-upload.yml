@@ -8,116 +8,49 @@ permissions:
 
 jobs:
   staging-upload:
-    name: Test existing staging folder and upload V3 code only
+    name: Upload V3 website code only
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare V3 website code only
+      - name: Prepare V3 website files without images
         run: |
           set -e
           test -f v3/index.html
-          test -f v3/js/app.js
-          test -f v3/js/checkout.js
-          mkdir -p deploy-site/v3
-          cp -R v3/. deploy-site/v3/
-          test -f deploy-site/v3/index.html
-          echo "Prepared V3 code only. Images remain hosted on GitHub."
+          test -d v3/css
+          test -d v3/js
 
-      - name: Install SFTP client
-        run: python -m pip install --disable-pip-version-check paramiko
+          mkdir -p deploy-site
+          cp -R v3/. deploy-site/
+          rm -f deploy-site/README.md
 
-      - name: Test write access inside existing staging folder and upload
-        env:
-          OVH_HOST: ${{ secrets.OVH_HOST }}
-          OVH_USER: ${{ secrets.OVH_USER }}
-          OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-        run: |
-          python <<'PY'
-          import os
-          import posixpath
-          import stat
-          import paramiko
+          python - <<'PY'
+          from pathlib import Path
 
-          local_root = os.path.abspath("deploy-site")
-          transport = paramiko.Transport((os.environ["OVH_HOST"], 22))
-          sftp = None
-          probe_file = None
+          root = Path("deploy-site")
+          blocked = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg"}
+          images = [p.as_posix() for p in root.rglob("*")
+                    if p.is_file() and p.suffix.lower() in blocked]
+          if images:
+              raise SystemExit("Image files detected; refusing to upload: " + ", ".join(images))
 
-          try:
-              transport.connect(
-                  username=os.environ["OVH_USER"],
-                  password=os.environ["OVH_PASSWORD"]
-              )
-              sftp = paramiko.SFTPClient.from_transport(transport)
-              cwd = sftp.normalize(".")
-              www = posixpath.join(cwd, "www")
-              target = posixpath.join(www, "ovh-staging-v3")
-
-              print(f"SFTP_CWD: {cwd}")
-              print(f"WWW_PATH: {www}")
-              print("WWW_CONTENTS:")
-              for entry in sorted(sftp.listdir_attr(www), key=lambda item: item.filename):
-                  print(f"  {entry.filename}")
-
-              info = sftp.lstat(target)
-              if not stat.S_ISDIR(info.st_mode):
-                  raise RuntimeError("The staging target exists but is not a directory.")
-              print("STAGING_TARGET: existing directory")
-              print("STAGING_CONTENTS:")
-              for entry in sorted(sftp.listdir_attr(target), key=lambda item: item.filename):
-                  print(f"  {entry.filename}")
-
-              probe_file = posixpath.join(target, f".ovh-sftp-write-test-{os.environ['GITHUB_RUN_ID']}.txt")
-              try:
-                  with sftp.file(probe_file, "w") as handle:
-                      handle.write("OVH SFTP write test")
-                  print("WRITE_TEST: file creation inside existing staging folder succeeded")
-                  sftp.remove(probe_file)
-                  probe_file = None
-                  print("WRITE_TEST_CLEANUP: succeeded")
-              except Exception as exc:
-                  raise RuntimeError(f"Cannot write inside existing staging folder: {type(exc).__name__}: {exc}")
-
-              def ensure_dir(path):
-                  try:
-                      attrs = sftp.stat(path)
-                      if stat.S_ISDIR(attrs.st_mode):
-                          return
-                      raise RuntimeError(f"Remote path exists but is not a directory: {path}")
-                  except OSError as exc:
-                      if getattr(exc, "errno", None) != 2 and "No such file" not in str(exc):
-                          raise
-                  parent = posixpath.dirname(path)
-                  if parent == path:
-                      raise RuntimeError(f"Cannot create directory at root: {path}")
-                  ensure_dir(parent)
-                  sftp.mkdir(path)
-                  print(f"Created remote directory: {path}")
-
-              uploaded = 0
-              for current, dirs, files in os.walk(local_root):
-                  relative = os.path.relpath(current, local_root)
-                  remote_dir = target if relative == "." else posixpath.join(target, *relative.split(os.sep))
-                  ensure_dir(remote_dir)
-                  for filename in files:
-                      local_path = os.path.join(current, filename)
-                      remote_path = posixpath.join(remote_dir, filename)
-                      sftp.put(local_path, remote_path)
-                      uploaded += 1
-                      print(f"Uploaded {os.path.relpath(local_path, local_root)}")
-
-              print(f"UPLOAD_SUCCESS: {uploaded} V3 code files uploaded.")
-              print("Image assets remain hosted on GitHub.")
-          finally:
-              if sftp is not None and probe_file is not None:
-                  try:
-                      sftp.remove(probe_file)
-                  except Exception:
-                      pass
-              if sftp is not None:
-                  sftp.close()
-              transport.close()
+          files = sorted(p.as_posix() for p in root.rglob("*") if p.is_file())
+          print(f"Prepared {len(files)} V3 website files:")
+          for name in files:
+              print(f"  {name}")
+          print("No image files will be transferred. Images remain hosted on GitHub.")
           PY
+
+      - name: Upload code to existing OVH staging folder
+        uses: wangyucode/sftp-upload-action@v3.0.0
+        with:
+          host: ${{ secrets.OVH_HOST }}
+          port: 22
+          username: ${{ secrets.OVH_USER }}
+          password: ${{ secrets.OVH_PASSWORD }}
+          localDir: deploy-site
+          remoteDir: /home/${{ secrets.OVH_USER }}/www/ovh-staging-v3
+          concurrency: 1
+          forceUpload: true
+          removeExtraFilesOnServer: false
