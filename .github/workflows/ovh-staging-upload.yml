@@ -1,4 +1,4 @@
-name: Upload Tammy Thai Food V3 to OVH staging
+name: Diagnose OVH staging permissions
 
 on:
   workflow_dispatch:
@@ -7,50 +7,61 @@ permissions:
   contents: read
 
 jobs:
-  staging-upload:
-    name: Upload V3 website code only
+  diagnose:
+    name: Inspect OVH SFTP directory permissions (read-only)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Install SFTP client
+        run: python -m pip install --disable-pip-version-check paramiko
 
-      - name: Prepare V3 website files without images
+      - name: Inspect remote paths without changing files
+        env:
+          OVH_HOST: ${{ secrets.OVH_HOST }}
+          OVH_USER: ${{ secrets.OVH_USER }}
+          OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
         run: |
-          set -e
-          test -f v3/index.html
-          test -d v3/css
-          test -d v3/js
+          python <<'PY'
+          import os
+          import posixpath
+          import stat
+          import paramiko
 
-          mkdir -p deploy-site
-          cp -R v3/. deploy-site/
-          rm -f deploy-site/README.md
+          transport = paramiko.Transport((os.environ["OVH_HOST"], 22))
+          sftp = None
 
-          python - <<'PY'
-          from pathlib import Path
+          def describe(sftp, path):
+              try:
+                  a = sftp.stat(path)
+                  print(
+                      f"PATH: {path}\n"
+                      f"  type/mode: {stat.filemode(a.st_mode)}\n"
+                      f"  uid: {a.st_uid} gid: {a.st_gid}\n"
+                      f"  size: {a.st_size}"
+                  )
+              except Exception as exc:
+                  print(f"PATH_ERROR: {path}: {type(exc).__name__}: {exc}")
 
-          root = Path("deploy-site")
-          blocked = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg"}
-          images = [p.as_posix() for p in root.rglob("*")
-                    if p.is_file() and p.suffix.lower() in blocked]
-          if images:
-              raise SystemExit("Image files detected; refusing to upload: " + ", ".join(images))
+          try:
+              transport.connect(
+                  username=os.environ["OVH_USER"],
+                  password=os.environ["OVH_PASSWORD"]
+              )
+              sftp = paramiko.SFTPClient.from_transport(transport)
+              cwd = sftp.normalize(".")
+              www = posixpath.join(cwd, "www")
+              target = posixpath.join(www, "ovh-staging-v3")
 
-          files = sorted(p.as_posix() for p in root.rglob("*") if p.is_file())
-          print(f"Prepared {len(files)} V3 website files:")
-          for name in files:
-              print(f"  {name}")
-          print("No image files will be transferred. Images remain hosted on GitHub.")
+              print(f"SFTP_CWD: {cwd}")
+              describe(sftp, cwd)
+              describe(sftp, www)
+              describe(sftp, target)
+
+              for name in ("index.html", "css", "js"):
+                  describe(sftp, posixpath.join(target, name))
+
+              print("DIAGNOSTIC_ONLY: no remote files or permissions were changed.")
+          finally:
+              if sftp is not None:
+                  sftp.close()
+              transport.close()
           PY
-
-      - name: Upload code to existing OVH staging folder
-        uses: wangyucode/sftp-upload-action@v3.0.0
-        with:
-          host: ${{ secrets.OVH_HOST }}
-          port: 22
-          username: ${{ secrets.OVH_USER }}
-          password: ${{ secrets.OVH_PASSWORD }}
-          localDir: deploy-site
-          remoteDir: /home/${{ secrets.OVH_USER }}/www/ovh-staging-v3
-          concurrency: 1
-          forceUpload: true
-          removeExtraFilesOnServer: false
