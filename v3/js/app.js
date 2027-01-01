@@ -128,7 +128,7 @@ async function loadProductsFromSupabase(){
 // Les photos sont stockées dans v2. Le chemin est résolu depuis ce module
 // pour fonctionner sur GitHub Pages et sur le domaine personnalisé.
 // GitHub Pages sert le dépôt sous /tammy-thai-food/ ; le domaine propre sert à la racine.
-const dishImageBase = new URL("../../v2/", import.meta.url).pathname;
+const dishImageBase = "https://raw.githubusercontent.com/sarcke1/tammy-thai-food/main/v2/";
 
 function photoStyle(d){
 
