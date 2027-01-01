@@ -8,29 +8,24 @@ permissions:
 
 jobs:
   staging-upload:
-    name: Prepare and upload V3 to isolated staging folder
+    name: Prepare and upload V3 code only
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare V3 website and its images
+      - name: Prepare V3 website code only
         run: |
           set -e
           test -f v3/index.html
           test -f v3/js/app.js
           test -f v3/js/checkout.js
-          test -d v2
-          mkdir -p deploy-site/v3 deploy-site/v2
+          mkdir -p deploy-site/v3
           cp -R v3/. deploy-site/v3/
-          for file in v2/*.png v2/*.jpg v2/*.jpeg v2/*.webp; do
-            [ -f "$file" ] && cp "$file" deploy-site/v2/
-          done
           test -f deploy-site/v3/index.html
-          test -f "deploy-site/v2/Pad thai.png"
-          echo "Prepared V3 site and image assets."
+          echo "Prepared V3 code. Images remain hosted on GitHub."
 
-      - name: Upload V3 to OVH staging using the proven SFTP action
+      - name: Upload V3 code to OVH staging
         uses: wangyucode/sftp-upload-action@v3.0.0
         with:
           host: ${{ secrets.OVH_HOST }}
