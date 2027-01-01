@@ -1,4 +1,4 @@
-name: Diagnose OVH secure FTP (FTPS)
+name: Diagnose OVH SFTP endpoint
 
 on:
   workflow_dispatch:
@@ -7,72 +7,82 @@ permissions:
   contents: read
 
 jobs:
-  diagnose-ftps:
-    name: Test encrypted FTP access without changing files
+  diagnose-sftp-host:
+    name: Compare FTP and SSH endpoint for SFTP
     runs-on: ubuntu-latest
     steps:
-      - name: Test explicit FTPS on port 21
+      - name: Install SFTP client
+        run: python -m pip install --disable-pip-version-check paramiko
+
+      - name: Test official SSH endpoint and current endpoint
         env:
           OVH_HOST: ${{ secrets.OVH_HOST }}
           OVH_USER: ${{ secrets.OVH_USER }}
           OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           python <<'PY'
           import os
-          import ftplib
-          import ssl
+          import posixpath
+          import paramiko
 
-          host = os.environ["OVH_HOST"]
-          username = os.environ["OVH_USER"]
-          password = os.environ["OVH_PASSWORD"]
+          configured_host = os.environ["OVH_HOST"]
+          candidates = [("configured_file_transfer_host", configured_host)]
+          if configured_host.startswith("ftp."):
+              ssh_host = "ssh." + configured_host[len("ftp."):]
+              if ssh_host != configured_host:
+                  candidates.append(("OVH_SSH_host", ssh_host))
 
-          ftp = ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=20)
-          try:
-              print(f"FTPS_HOST: {host}")
-              print("FTPS_PORT: 21")
-              ftp.connect(host, 21)
-              print(f"FTP_GREETING: {ftp.getwelcome()}")
-
-              response = ftp.auth()
-              print(f"TLS_AUTH: {response}")
-
-              response = ftp.login(username, password)
-              print(f"TLS_LOGIN: {response}")
-
-              response = ftp.prot_p()
-              print(f"TLS_DATA_CHANNEL: {response}")
-              print(f"FTP_HOME: {ftp.pwd()}")
-
-              print("HOME_LISTING:")
-              for name, facts in ftp.mlsd():
-                  print(f"  {facts.get('type', '?'):8} {facts.get('size', ''):>12} {name}")
-
+          for label, host in candidates:
+              print(f"\n=== ENDPOINT {label}: {host}:22 ===")
+              transport = paramiko.Transport((host, 22))
+              sftp = None
+              probe = None
               try:
-                  ftp.cwd("www")
-                  print(f"WWW_PATH: {ftp.pwd()}")
-                  print("WWW_LISTING:")
-                  for name, facts in ftp.mlsd():
-                      print(f"  {facts.get('type', '?'):8} {facts.get('size', ''):>12} {name}")
+                  transport.connect(
+                      username=os.environ["OVH_USER"],
+                      password=os.environ["OVH_PASSWORD"]
+                  )
+                  sftp = paramiko.SFTPClient.from_transport(transport)
+                  cwd = sftp.normalize(".")
+                  print(f"AUTHENTICATION: success")
+                  print(f"SFTP_HOME: {cwd}")
 
+                  target = posixpath.join(cwd, "www")
                   try:
-                      ftp.cwd("ovh-staging-v3")
-                      print(f"STAGING_PATH: {ftp.pwd()}")
-                      print("STAGING_LISTING:")
-                      for name, facts in ftp.mlsd():
-                          print(f"  {facts.get('type', '?'):8} {facts.get('size', ''):>12} {name}")
+                      entries = sftp.listdir(target)
+                      print(f"WWW_LISTING: success ({len(entries)} entries)")
                   except Exception as exc:
-                      print(f"STAGING_ACCESS: {type(exc).__name__}: {exc}")
-              except Exception as exc:
-                  print(f"WWW_ACCESS: {type(exc).__name__}: {exc}")
+                      print(f"WWW_LISTING: failed: {type(exc).__name__}: {exc}")
+                      continue
 
-              print("FTPS_TEST: SUCCESS")
-              print("NO_UPLOAD: no files were created, changed, or deleted.")
-          except Exception as exc:
-              print(f"FTPS_TEST: FAILED: {type(exc).__name__}: {exc}")
-              raise
-          finally:
-              try:
-                  ftp.quit()
-              except Exception:
-                  ftp.close()
+                  probe = posixpath.join(
+                      target,
+                      ".ovh-sftp-endpoint-test-" + os.environ["GITHUB_RUN_ID"] + ".txt"
+                  )
+                  try:
+                      with sftp.open(probe, "x") as handle:
+                          handle.write("temporary SFTP endpoint test")
+                          handle.flush()
+                      print("WRITE_TEST: success")
+                      print(f"WRITE_TEST_SIZE: {sftp.stat(probe).st_size}")
+                      sftp.remove(probe)
+                      probe = None
+                      print("CLEANUP: success")
+                  except Exception as exc:
+                      print(f"WRITE_TEST: failed: {type(exc).__name__}: {exc}")
+              except Exception as exc:
+                  print(f"CONNECTION: failed: {type(exc).__name__}: {exc}")
+              finally:
+                  if sftp is not None and probe is not None:
+                      try:
+                          sftp.remove(probe)
+                          print("CLEANUP: removed temporary probe")
+                      except Exception as exc:
+                          print(f"CLEANUP_WARNING: {type(exc).__name__}: {exc}")
+                  if sftp is not None:
+                      sftp.close()
+                  transport.close()
+
+          print("\nENDPOINT_DIAGNOSTIC_COMPLETE: existing site files were not touched.")
           PY
