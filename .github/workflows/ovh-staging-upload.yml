@@ -30,47 +30,15 @@ jobs:
           test -f "deploy-site/v2/Pad thai.png"
           echo "Prepared V3 site and image assets."
 
-      - name: Upload with native SFTP batch mode
-        env:
-          OVH_HOST: ${{ secrets.OVH_HOST }}
-          OVH_USER: ${{ secrets.OVH_USER }}
-          OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y sshpass
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          root = Path("deploy-site")
-          dest = "/home/tammyth/www/ovh-staging-v3"
-
-          def q(value):
-              return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-          dirs = {dest}
-          files = sorted(p for p in root.rglob("*") if p.is_file())
-          for p in files:
-              rel = p.relative_to(root)
-              parent = Path(dest) / rel.parent
-              while str(parent) != dest and str(parent) not in dirs:
-                  dirs.add(str(parent))
-                  parent = parent.parent
-          batch = []
-          for d in sorted(dirs, key=lambda x: (x.count("/"), x)):
-              batch.append("-mkdir " + q(d))
-          for p in files:
-              rel = p.relative_to(root).as_posix()
-              batch.append("put " + q(p.resolve()) + " " + q(dest + "/" + rel))
-          Path("/tmp/ovh-sftp-batch.txt").write_text("\n".join(batch) + "\n")
-          print(f"Prepared SFTP batch: {len(dirs)} directories, {len(files)} files.")
-          PY
-          export SSHPASS="$OVH_PASSWORD"
-          sshpass -e sftp -b /tmp/ovh-sftp-batch.txt \
-            -oBatchMode=no \
-            -oStrictHostKeyChecking=no \
-            -oUserKnownHostsFile=/dev/null \
-            -oConnectTimeout=20 \
-            "$OVH_USER@$OVH_HOST"
-          echo "SFTP batch completed successfully."
+      - name: Upload V3 to OVH staging using the proven SFTP action
+        uses: wangyucode/sftp-upload-action@v3.0.0
+        with:
+          host: ${{ secrets.OVH_HOST }}
+          port: 22
+          username: ${{ secrets.OVH_USER }}
+          password: ${{ secrets.OVH_PASSWORD }}
+          localDir: ./deploy-site
+          remoteDir: /home/tammyth/www/ovh-staging-v3
+          forceUpload: true
+          removeExtraFilesOnServer: false
+          concurrency: 1
