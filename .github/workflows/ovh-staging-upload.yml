@@ -28,7 +28,7 @@ jobs:
       - name: Install SFTP client
         run: python -m pip install --disable-pip-version-check paramiko
 
-      - name: Create remote folders and upload V3 code
+      - name: Inspect OVH SFTP root and upload V3 code
         env:
           OVH_HOST: ${{ secrets.OVH_HOST }}
           OVH_USER: ${{ secrets.OVH_USER }}
@@ -40,8 +40,6 @@ jobs:
           import paramiko
 
           local_root = os.path.abspath("deploy-site")
-          remote_root = "/home/tammyth/www/ovh-staging-v3"
-
           transport = paramiko.Transport((os.environ["OVH_HOST"], 22))
           transport.connect(
               username=os.environ["OVH_USER"],
@@ -49,21 +47,67 @@ jobs:
           )
           sftp = paramiko.SFTPClient.from_transport(transport)
 
-          def ensure_dir(path):
-              path = posixpath.normpath(path)
+          def describe(path):
               try:
-                  sftp.stat(path)
-                  return
-              except OSError:
-                  parent = posixpath.dirname(path)
-                  if parent and parent != path:
-                      ensure_dir(parent)
-                  try:
-                      sftp.mkdir(path)
-                  except OSError:
-                      sftp.stat(path)
+                  entries = sftp.listdir_attr(path)
+                  names = sorted(entry.filename for entry in entries)
+                  print(f"SFTP_LIST {path}: {names[:80]}")
+                  return names
+              except Exception as exc:
+                  print(f"SFTP_LIST_ERROR {path}: {type(exc).__name__}: {exc}")
+                  return None
+
+          def is_dir(path):
+              try:
+                  import stat
+                  return stat.S_ISDIR(sftp.stat(path).st_mode)
+              except Exception:
+                  return False
 
           try:
+              cwd = sftp.normalize(".")
+              print(f"SFTP_CWD: {cwd}")
+              describe(".")
+              describe("/")
+              candidates = []
+              for base in (cwd, "/", posixpath.dirname(cwd.rstrip("/"))):
+                  if base not in candidates:
+                      candidates.append(base)
+
+              web_roots = []
+              for base in candidates:
+                  for candidate in (
+                      posixpath.join(base, "www"),
+                      posixpath.join(base, "home", os.environ["OVH_USER"], "www"),
+                      posixpath.join(base, "home", "tammyth", "www"),
+                  ):
+                      candidate = posixpath.normpath(candidate)
+                      if candidate not in web_roots:
+                          web_roots.append(candidate)
+
+              selected_www = next((p for p in web_roots if is_dir(p)), None)
+              if selected_www is None:
+                  print("No visible www directory found. Candidate paths:")
+                  for candidate in web_roots:
+                      print(f"  {candidate}: is_dir={is_dir(candidate)}")
+                  raise RuntimeError("Cannot locate OVH web root through SFTP; see directory listings above.")
+
+              remote_root = posixpath.join(selected_www, "ovh-staging-v3")
+              print(f"SELECTED_WWW_ROOT: {selected_www}")
+              print(f"REMOTE_STAGING_ROOT: {remote_root}")
+
+              def ensure_dir(path):
+                  path = posixpath.normpath(path)
+                  if is_dir(path):
+                      return
+                  parent = posixpath.dirname(path)
+                  if parent == path:
+                      raise RuntimeError(f"Cannot create directory at filesystem root: {path}")
+                  ensure_dir(parent)
+                  sftp.mkdir(path)
+                  if not is_dir(path):
+                      raise RuntimeError(f"Directory creation could not be verified: {path}")
+
               ensure_dir(remote_root)
               uploaded = 0
               for current, dirs, files in os.walk(local_root):
