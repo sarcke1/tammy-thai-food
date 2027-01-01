@@ -22,7 +22,9 @@ jobs:
           test -d v2
           mkdir -p deploy-site/v3 deploy-site/v2
           cp -R v3/. deploy-site/v3/
-          find v2 -maxdepth 1 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \\) -exec cp {} deploy-site/v2/ \;
+          for file in v2/*.png v2/*.jpg v2/*.jpeg v2/*.webp; do
+            [ -f "$file" ] && cp "$file" deploy-site/v2/
+          done
           test -f deploy-site/v3/index.html
           test -f "deploy-site/v2/Pad thai.png"
           echo "V3 files and image assets prepared."
