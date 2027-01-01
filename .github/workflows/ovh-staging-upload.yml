@@ -1,4 +1,4 @@
-name: Diagnose OVH SFTP write and storage
+name: Diagnose OVH secure FTP (FTPS)
 
 on:
   workflow_dispatch:
@@ -7,97 +7,72 @@ permissions:
   contents: read
 
 jobs:
-  diagnose:
-    name: Test write in www and staging and inspect available storage
+  diagnose-ftps:
+    name: Test encrypted FTP access without changing files
     runs-on: ubuntu-latest
     steps:
-      - name: Install SFTP client
-        run: python -m pip install --disable-pip-version-check paramiko
-
-      - name: Run non-destructive SFTP write tests
+      - name: Test explicit FTPS on port 21
         env:
           OVH_HOST: ${{ secrets.OVH_HOST }}
           OVH_USER: ${{ secrets.OVH_USER }}
           OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           python <<'PY'
           import os
-          import posixpath
-          import paramiko
+          import ftplib
+          import ssl
 
-          transport = paramiko.Transport((os.environ["OVH_HOST"], 22))
-          sftp = None
-          created = []
+          host = os.environ["OVH_HOST"]
+          username = os.environ["OVH_USER"]
+          password = os.environ["OVH_PASSWORD"]
 
-          def test_create_write_read_delete(directory, label):
-              path = posixpath.join(
-                  directory,
-                  ".ovh-write-probe-" + os.environ["GITHUB_RUN_ID"] + "-" + label + ".txt"
-              )
-              print(f"\nWRITE_TEST_START: {label}: {path}")
-              try:
-                  with sftp.open(path, "x") as handle:
-                      handle.write("OVH SFTP write test 1234567890")
-                      handle.flush()
-                  created.append(path)
-                  size = sftp.stat(path).st_size
-                  print(f"WRITE_TEST_SIZE: {size}")
-                  with sftp.open(path, "r") as handle:
-                      content = handle.read().decode("utf-8")
-                  print(f"WRITE_TEST_READBACK: {content}")
-                  sftp.remove(path)
-                  created.remove(path)
-                  print(f"WRITE_TEST_RESULT: {label}: SUCCESS (created, wrote, read, deleted)")
-              except Exception as exc:
-                  print(f"WRITE_TEST_RESULT: {label}: FAILED: {type(exc).__name__}: {exc}")
-
+          ftp = ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=20)
           try:
-              transport.connect(
-                  username=os.environ["OVH_USER"],
-                  password=os.environ["OVH_PASSWORD"]
-              )
-              sftp = paramiko.SFTPClient.from_transport(transport)
-              cwd = sftp.normalize(".")
-              www = posixpath.join(cwd, "www")
-              staging = posixpath.join(www, "ovh-staging-v3")
+              print(f"FTPS_HOST: {host}")
+              print("FTPS_PORT: 21")
+              ftp.connect(host, 21)
+              print(f"FTP_GREETING: {ftp.getwelcome()}")
 
-              print(f"SFTP_CWD: {cwd}")
-              for directory in (cwd, www, staging):
+              response = ftp.auth()
+              print(f"TLS_AUTH: {response}")
+
+              response = ftp.login(username, password)
+              print(f"TLS_LOGIN: {response}")
+
+              response = ftp.prot_p()
+              print(f"TLS_DATA_CHANNEL: {response}")
+              print(f"FTP_HOME: {ftp.pwd()}")
+
+              print("HOME_LISTING:")
+              for name, facts in ftp.mlsd():
+                  print(f"  {facts.get('type', '?'):8} {facts.get('size', ''):>12} {name}")
+
+              try:
+                  ftp.cwd("www")
+                  print(f"WWW_PATH: {ftp.pwd()}")
+                  print("WWW_LISTING:")
+                  for name, facts in ftp.mlsd():
+                      print(f"  {facts.get('type', '?'):8} {facts.get('size', ''):>12} {name}")
+
                   try:
-                      attrs = sftp.stat(directory)
-                      print(f"DIR: {directory} | mode={oct(attrs.st_mode)} | uid={attrs.st_uid} | gid={attrs.st_gid}")
+                      ftp.cwd("ovh-staging-v3")
+                      print(f"STAGING_PATH: {ftp.pwd()}")
+                      print("STAGING_LISTING:")
+                      for name, facts in ftp.mlsd():
+                          print(f"  {facts.get('type', '?'):8} {facts.get('size', ''):>12} {name}")
                   except Exception as exc:
-                      print(f"DIR_ERROR: {directory}: {type(exc).__name__}: {exc}")
+                      print(f"STAGING_ACCESS: {type(exc).__name__}: {exc}")
+              except Exception as exc:
+                  print(f"WWW_ACCESS: {type(exc).__name__}: {exc}")
 
-              if hasattr(sftp, "statvfs"):
-                  for directory in (www, staging):
-                      try:
-                          v = sftp.statvfs(directory)
-                          print(
-                              f"STORAGE: {directory} | "
-                              f"block_size={v.f_frsize} | "
-                              f"blocks_free={v.f_bfree} | "
-                              f"blocks_available={v.f_bavail} | "
-                              f"bytes_available={v.f_bavail * v.f_frsize}"
-                          )
-                      except Exception as exc:
-                          print(f"STORAGE_UNAVAILABLE: {directory}: {type(exc).__name__}: {exc}")
-              else:
-                  print("STORAGE_UNAVAILABLE: SFTP server/client does not expose statvfs")
-
-              test_create_write_read_delete(www, "www")
-              test_create_write_read_delete(staging, "staging")
-
-              print("\nTEST_COMPLETE: no existing website files were modified.")
+              print("FTPS_TEST: SUCCESS")
+              print("NO_UPLOAD: no files were created, changed, or deleted.")
+          except Exception as exc:
+              print(f"FTPS_TEST: FAILED: {type(exc).__name__}: {exc}")
+              raise
           finally:
-              if sftp is not None:
-                  for path in created:
-                      try:
-                          sftp.remove(path)
-                          print(f"CLEANUP: removed {path}")
-                      except Exception as exc:
-                          print(f"CLEANUP_WARNING: {path}: {type(exc).__name__}: {exc}")
-                  sftp.close()
-              transport.close()
+              try:
+                  ftp.quit()
+              except Exception:
+                  ftp.close()
           PY
