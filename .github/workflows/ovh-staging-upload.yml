@@ -1,4 +1,4 @@
-name: Diagnose OVH staging permissions
+name: Diagnose OVH SFTP write and storage
 
 on:
   workflow_dispatch:
@@ -8,38 +8,49 @@ permissions:
 
 jobs:
   diagnose:
-    name: Inspect OVH SFTP directory permissions (read-only)
+    name: Test write in www and staging and inspect available storage
     runs-on: ubuntu-latest
     steps:
       - name: Install SFTP client
         run: python -m pip install --disable-pip-version-check paramiko
 
-      - name: Inspect remote paths without changing files
+      - name: Run non-destructive SFTP write tests
         env:
           OVH_HOST: ${{ secrets.OVH_HOST }}
           OVH_USER: ${{ secrets.OVH_USER }}
           OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           python <<'PY'
           import os
           import posixpath
-          import stat
           import paramiko
 
           transport = paramiko.Transport((os.environ["OVH_HOST"], 22))
           sftp = None
+          created = []
 
-          def describe(sftp, path):
+          def test_create_write_read_delete(directory, label):
+              path = posixpath.join(
+                  directory,
+                  ".ovh-write-probe-" + os.environ["GITHUB_RUN_ID"] + "-" + label + ".txt"
+              )
+              print(f"\nWRITE_TEST_START: {label}: {path}")
               try:
-                  a = sftp.stat(path)
-                  print(
-                      f"PATH: {path}\n"
-                      f"  type/mode: {stat.filemode(a.st_mode)}\n"
-                      f"  uid: {a.st_uid} gid: {a.st_gid}\n"
-                      f"  size: {a.st_size}"
-                  )
+                  with sftp.open(path, "x") as handle:
+                      handle.write("OVH SFTP write test 1234567890")
+                      handle.flush()
+                  created.append(path)
+                  size = sftp.stat(path).st_size
+                  print(f"WRITE_TEST_SIZE: {size}")
+                  with sftp.open(path, "r") as handle:
+                      content = handle.read().decode("utf-8")
+                  print(f"WRITE_TEST_READBACK: {content}")
+                  sftp.remove(path)
+                  created.remove(path)
+                  print(f"WRITE_TEST_RESULT: {label}: SUCCESS (created, wrote, read, deleted)")
               except Exception as exc:
-                  print(f"PATH_ERROR: {path}: {type(exc).__name__}: {exc}")
+                  print(f"WRITE_TEST_RESULT: {label}: FAILED: {type(exc).__name__}: {exc}")
 
           try:
               transport.connect(
@@ -49,19 +60,44 @@ jobs:
               sftp = paramiko.SFTPClient.from_transport(transport)
               cwd = sftp.normalize(".")
               www = posixpath.join(cwd, "www")
-              target = posixpath.join(www, "ovh-staging-v3")
+              staging = posixpath.join(www, "ovh-staging-v3")
 
               print(f"SFTP_CWD: {cwd}")
-              describe(sftp, cwd)
-              describe(sftp, www)
-              describe(sftp, target)
+              for directory in (cwd, www, staging):
+                  try:
+                      attrs = sftp.stat(directory)
+                      print(f"DIR: {directory} | mode={oct(attrs.st_mode)} | uid={attrs.st_uid} | gid={attrs.st_gid}")
+                  except Exception as exc:
+                      print(f"DIR_ERROR: {directory}: {type(exc).__name__}: {exc}")
 
-              for name in ("index.html", "css", "js"):
-                  describe(sftp, posixpath.join(target, name))
+              if hasattr(sftp, "statvfs"):
+                  for directory in (www, staging):
+                      try:
+                          v = sftp.statvfs(directory)
+                          print(
+                              f"STORAGE: {directory} | "
+                              f"block_size={v.f_frsize} | "
+                              f"blocks_free={v.f_bfree} | "
+                              f"blocks_available={v.f_bavail} | "
+                              f"bytes_available={v.f_bavail * v.f_frsize}"
+                          )
+                      except Exception as exc:
+                          print(f"STORAGE_UNAVAILABLE: {directory}: {type(exc).__name__}: {exc}")
+              else:
+                  print("STORAGE_UNAVAILABLE: SFTP server/client does not expose statvfs")
 
-              print("DIAGNOSTIC_ONLY: no remote files or permissions were changed.")
+              test_create_write_read_delete(www, "www")
+              test_create_write_read_delete(staging, "staging")
+
+              print("\nTEST_COMPLETE: no existing website files were modified.")
           finally:
               if sftp is not None:
+                  for path in created:
+                      try:
+                          sftp.remove(path)
+                          print(f"CLEANUP: removed {path}")
+                      except Exception as exc:
+                          print(f"CLEANUP_WARNING: {path}: {type(exc).__name__}: {exc}")
                   sftp.close()
               transport.close()
           PY
