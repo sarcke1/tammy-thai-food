@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   staging-upload:
-    name: Prepare and upload V3 code only
+    name: Diagnose SFTP and upload V3 code only
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,106 +23,111 @@ jobs:
           mkdir -p deploy-site/v3
           cp -R v3/. deploy-site/v3/
           test -f deploy-site/v3/index.html
-          echo "Prepared V3 code. Images remain hosted on GitHub."
+          echo "Prepared V3 code only. Images remain hosted on GitHub."
 
       - name: Install SFTP client
         run: python -m pip install --disable-pip-version-check paramiko
 
-      - name: Inspect OVH SFTP root and upload V3 code
+      - name: Test OVH write access and upload V3
         env:
           OVH_HOST: ${{ secrets.OVH_HOST }}
           OVH_USER: ${{ secrets.OVH_USER }}
           OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           python <<'PY'
           import os
           import posixpath
+          import stat
           import paramiko
 
           local_root = os.path.abspath("deploy-site")
           transport = paramiko.Transport((os.environ["OVH_HOST"], 22))
-          transport.connect(
-              username=os.environ["OVH_USER"],
-              password=os.environ["OVH_PASSWORD"]
-          )
-          sftp = paramiko.SFTPClient.from_transport(transport)
-
-          def describe(path):
-              try:
-                  entries = sftp.listdir_attr(path)
-                  names = sorted(entry.filename for entry in entries)
-                  print(f"SFTP_LIST {path}: {names[:80]}")
-                  return names
-              except Exception as exc:
-                  print(f"SFTP_LIST_ERROR {path}: {type(exc).__name__}: {exc}")
-                  return None
-
-          def is_dir(path):
-              try:
-                  import stat
-                  return stat.S_ISDIR(sftp.stat(path).st_mode)
-              except Exception:
-                  return False
+          sftp = None
+          probe_dir = None
 
           try:
+              transport.connect(
+                  username=os.environ["OVH_USER"],
+                  password=os.environ["OVH_PASSWORD"]
+              )
+              sftp = paramiko.SFTPClient.from_transport(transport)
               cwd = sftp.normalize(".")
+              www = posixpath.join(cwd, "www")
+              target = posixpath.join(www, "ovh-staging-v3")
+
               print(f"SFTP_CWD: {cwd}")
-              describe(".")
-              describe("/")
-              candidates = []
-              for base in (cwd, "/", posixpath.dirname(cwd.rstrip("/"))):
-                  if base not in candidates:
-                      candidates.append(base)
+              print(f"WWW_PATH: {www}")
+              entries = sftp.listdir_attr(www)
+              print("WWW_CONTENTS:")
+              for entry in sorted(entries, key=lambda item: item.filename):
+                  print(f"  {entry.filename}")
 
-              web_roots = []
-              for base in candidates:
-                  for candidate in (
-                      posixpath.join(base, "www"),
-                      posixpath.join(base, "home", os.environ["OVH_USER"], "www"),
-                      posixpath.join(base, "home", "tammyth", "www"),
-                  ):
-                      candidate = posixpath.normpath(candidate)
-                      if candidate not in web_roots:
-                          web_roots.append(candidate)
+              try:
+                  info = sftp.lstat(target)
+                  if stat.S_ISDIR(info.st_mode):
+                      print("STAGING_TARGET: existing directory")
+                  elif stat.S_ISLNK(info.st_mode):
+                      raise RuntimeError("Staging target exists as a symbolic link; refusing to modify it.")
+                  else:
+                      raise RuntimeError("Staging target exists but is not a directory; refusing to overwrite it.")
+              except FileNotFoundError:
+                  print("STAGING_TARGET: does not exist")
+              except OSError as exc:
+                  if getattr(exc, "errno", None) == 2 or "No such file" in str(exc):
+                      print("STAGING_TARGET: does not exist")
+                  else:
+                      raise RuntimeError(f"Cannot inspect staging target: {type(exc).__name__}: {exc}")
 
-              selected_www = next((p for p in web_roots if is_dir(p)), None)
-              if selected_www is None:
-                  print("No visible www directory found. Candidate paths:")
-                  for candidate in web_roots:
-                      print(f"  {candidate}: is_dir={is_dir(candidate)}")
-                  raise RuntimeError("Cannot locate OVH web root through SFTP; see directory listings above.")
+              probe_dir = posixpath.join(www, f".ovh-sftp-probe-{os.environ['GITHUB_RUN_ID']}")
+              try:
+                  sftp.mkdir(probe_dir)
+                  probe_file = posixpath.join(probe_dir, "write-test.txt")
+                  with sftp.file(probe_file, "w") as handle:
+                      handle.write("OVH SFTP write test")
+                  print("WRITE_TEST: create directory and file succeeded")
+                  sftp.remove(probe_file)
+                  sftp.rmdir(probe_dir)
+                  probe_dir = None
+                  print("WRITE_TEST_CLEANUP: succeeded")
+              except Exception as exc:
+                  raise RuntimeError(f"OVH www write test failed: {type(exc).__name__}: {exc}")
 
-              remote_root = posixpath.join(selected_www, "ovh-staging-v3")
-              print(f"SELECTED_WWW_ROOT: {selected_www}")
-              print(f"REMOTE_STAGING_ROOT: {remote_root}")
+              try:
+                  info = sftp.lstat(target)
+                  if not stat.S_ISDIR(info.st_mode):
+                      raise RuntimeError("Staging target is not a directory.")
+              except OSError as exc:
+                  if getattr(exc, "errno", None) == 2 or "No such file" in str(exc):
+                      sftp.mkdir(target)
+                      print("STAGING_TARGET: created successfully")
+                  else:
+                      raise
 
-              def ensure_dir(path):
-                  path = posixpath.normpath(path)
-                  if is_dir(path):
-                      return
-                  parent = posixpath.dirname(path)
-                  if parent == path:
-                      raise RuntimeError(f"Cannot create directory at filesystem root: {path}")
-                  ensure_dir(parent)
-                  sftp.mkdir(path)
-                  if not is_dir(path):
-                      raise RuntimeError(f"Directory creation could not be verified: {path}")
-
-              ensure_dir(remote_root)
               uploaded = 0
               for current, dirs, files in os.walk(local_root):
                   relative = os.path.relpath(current, local_root)
-                  remote_dir = remote_root if relative == "." else posixpath.join(remote_root, *relative.split(os.sep))
-                  ensure_dir(remote_dir)
+                  remote_dir = target if relative == "." else posixpath.join(target, *relative.split(os.sep))
+                  try:
+                      sftp.stat(remote_dir)
+                  except OSError:
+                      sftp.mkdir(remote_dir)
                   for filename in files:
                       local_path = os.path.join(current, filename)
                       remote_path = posixpath.join(remote_dir, filename)
                       sftp.put(local_path, remote_path)
                       uploaded += 1
                       print(f"Uploaded {os.path.relpath(local_path, local_root)}")
-              print(f"Upload completed: {uploaded} V3 code files.")
+
+              print(f"UPLOAD_SUCCESS: {uploaded} V3 code files uploaded.")
               print("Image assets remain hosted on GitHub.")
           finally:
-              sftp.close()
+              if sftp is not None and probe_dir is not None:
+                  try:
+                      sftp.rmdir(probe_dir)
+                  except Exception:
+                      pass
+              if sftp is not None:
+                  sftp.close()
               transport.close()
           PY
