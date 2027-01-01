@@ -1,0 +1,32 @@
+name: Test OVH SFTP deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sftp-dry-run:
+    name: Verify OVH SFTP access (no upload)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check deployment source
+        run: |
+          test -f v2/index.html
+          test -f v2/js/app.js
+          echo "V2 source files found."
+
+      - name: SFTP dry run to isolated staging directory
+        uses: wangyucode/sftp-upload-action@v3.0.0
+        with:
+          host: ${{ secrets.OVH_HOST }}
+          port: 22
+          username: ${{ secrets.OVH_USER }}
+          password: ${{ secrets.OVH_PASSWORD }}
+          localDir: ./v2
+          remoteDir: /home/tammyth/www/ovh-staging-v3
+          dryRun: true
