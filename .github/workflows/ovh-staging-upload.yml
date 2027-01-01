@@ -16,6 +16,7 @@ jobs:
 
       - name: Prepare V3 website and its images
         run: |
+          set -e
           test -f v3/index.html
           test -f v3/js/app.js
           test -f v3/js/checkout.js
@@ -27,18 +28,26 @@ jobs:
           done
           test -f deploy-site/v3/index.html
           test -f "deploy-site/v2/Pad thai.png"
-          echo "V3 files and image assets prepared."
+          echo "Prepared V3 site and image assets."
+          find deploy-site -type f | sort
 
-      - name: Upload V3 to OVH staging (preserve existing files)
-        uses: wangyucode/sftp-upload-action@v3.0.0
-        with:
-          host: ${{ secrets.OVH_HOST }}
-          port: 22
-          username: ${{ secrets.OVH_USER }}
-          password: ${{ secrets.OVH_PASSWORD }}
-          localDir: ./deploy-site
-          remoteDir: /home/tammyth/www/ovh-staging-v3
-          dryRun: false
-          forceUpload: true
-          removeExtraFilesOnServer: false
-          concurrency: 1
+      - name: Upload V3 to OVH staging using OpenSSH SFTP
+        env:
+          OVH_HOST: ${{ secrets.OVH_HOST }}
+          OVH_USER: ${{ secrets.OVH_USER }}
+          OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y sshpass
+          export SSHPASS="$OVH_PASSWORD"
+          SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20"
+          DEST="/home/tammyth/www/ovh-staging-v3"
+          sshpass -e ssh $SSH_OPTS "$OVH_USER@$OVH_HOST" "mkdir -p '$DEST/v3' '$DEST/v2'"
+          while IFS= read -r -d '' file; do
+            relative="${file#deploy-site/}"
+            remote_dir="$DEST/$(dirname "$relative")"
+            sshpass -e ssh $SSH_OPTS "$OVH_USER@$OVH_HOST" "mkdir -p '$remote_dir'"
+            sshpass -e scp $SSH_OPTS "$file" "$OVH_USER@$OVH_HOST:$DEST/$relative"
+          done < <(find deploy-site -type f -print0)
+          echo "SFTP upload completed."
