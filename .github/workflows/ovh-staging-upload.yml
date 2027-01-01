@@ -25,15 +25,60 @@ jobs:
           test -f deploy-site/v3/index.html
           echo "Prepared V3 code. Images remain hosted on GitHub."
 
-      - name: Upload V3 code to OVH staging
-        uses: wangyucode/sftp-upload-action@v3.0.0
-        with:
-          host: ${{ secrets.OVH_HOST }}
-          port: 22
-          username: ${{ secrets.OVH_USER }}
-          password: ${{ secrets.OVH_PASSWORD }}
-          localDir: ./deploy-site
-          remoteDir: /home/tammyth/www/ovh-staging-v3
-          forceUpload: true
-          removeExtraFilesOnServer: false
-          concurrency: 1
+      - name: Install SFTP client
+        run: python -m pip install --disable-pip-version-check paramiko
+
+      - name: Create remote folders and upload V3 code
+        env:
+          OVH_HOST: ${{ secrets.OVH_HOST }}
+          OVH_USER: ${{ secrets.OVH_USER }}
+          OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
+        run: |
+          python <<'PY'
+          import os
+          import posixpath
+          import paramiko
+
+          local_root = os.path.abspath("deploy-site")
+          remote_root = "/home/tammyth/www/ovh-staging-v3"
+
+          transport = paramiko.Transport((os.environ["OVH_HOST"], 22))
+          transport.connect(
+              username=os.environ["OVH_USER"],
+              password=os.environ["OVH_PASSWORD"]
+          )
+          sftp = paramiko.SFTPClient.from_transport(transport)
+
+          def ensure_dir(path):
+              path = posixpath.normpath(path)
+              try:
+                  sftp.stat(path)
+                  return
+              except OSError:
+                  parent = posixpath.dirname(path)
+                  if parent and parent != path:
+                      ensure_dir(parent)
+                  try:
+                      sftp.mkdir(path)
+                  except OSError:
+                      sftp.stat(path)
+
+          try:
+              ensure_dir(remote_root)
+              uploaded = 0
+              for current, dirs, files in os.walk(local_root):
+                  relative = os.path.relpath(current, local_root)
+                  remote_dir = remote_root if relative == "." else posixpath.join(remote_root, *relative.split(os.sep))
+                  ensure_dir(remote_dir)
+                  for filename in files:
+                      local_path = os.path.join(current, filename)
+                      remote_path = posixpath.join(remote_dir, filename)
+                      sftp.put(local_path, remote_path)
+                      uploaded += 1
+                      print(f"Uploaded {os.path.relpath(local_path, local_root)}")
+              print(f"Upload completed: {uploaded} V3 code files.")
+              print("Image assets remain hosted on GitHub.")
+          finally:
+              sftp.close()
+              transport.close()
+          PY
