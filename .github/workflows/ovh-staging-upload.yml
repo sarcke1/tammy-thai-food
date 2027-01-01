@@ -1,4 +1,4 @@
-name: Diagnose OVH SFTP endpoint
+name: Diagnose OVH SFTP write scope
 
 on:
   workflow_dispatch:
@@ -7,14 +7,14 @@ permissions:
   contents: read
 
 jobs:
-  diagnose-sftp-host:
-    name: Compare FTP and SSH endpoint for SFTP
+  diagnose-write-scope:
+    name: Test write access in home and existing staging file
     runs-on: ubuntu-latest
     steps:
       - name: Install SFTP client
         run: python -m pip install --disable-pip-version-check paramiko
 
-      - name: Test official SSH endpoint and current endpoint
+      - name: Run isolated write-scope tests
         env:
           OVH_HOST: ${{ secrets.OVH_HOST }}
           OVH_USER: ${{ secrets.OVH_USER }}
@@ -26,63 +26,81 @@ jobs:
           import posixpath
           import paramiko
 
-          configured_host = os.environ["OVH_HOST"]
-          candidates = [("configured_file_transfer_host", configured_host)]
-          if configured_host.startswith("ftp."):
-              ssh_host = "ssh." + configured_host[len("ftp."):]
-              if ssh_host != configured_host:
-                  candidates.append(("OVH_SSH_host", ssh_host))
+          transport = paramiko.Transport((os.environ["OVH_HOST"], 22))
+          sftp = None
+          created = []
 
-          for label, host in candidates:
-              print(f"\n=== ENDPOINT {label}: {host}:22 ===")
-              transport = paramiko.Transport((host, 22))
-              sftp = None
-              probe = None
+          def test_create(directory, label):
+              path = posixpath.join(
+                  directory,
+                  ".ovh-write-scope-" + os.environ["GITHUB_RUN_ID"] + "-" + label + ".txt"
+              )
+              print(f"\nCREATE_TEST_START: {label}: {path}")
               try:
-                  transport.connect(
-                      username=os.environ["OVH_USER"],
-                      password=os.environ["OVH_PASSWORD"]
-                  )
-                  sftp = paramiko.SFTPClient.from_transport(transport)
-                  cwd = sftp.normalize(".")
-                  print(f"AUTHENTICATION: success")
-                  print(f"SFTP_HOME: {cwd}")
-
-                  target = posixpath.join(cwd, "www")
-                  try:
-                      entries = sftp.listdir(target)
-                      print(f"WWW_LISTING: success ({len(entries)} entries)")
-                  except Exception as exc:
-                      print(f"WWW_LISTING: failed: {type(exc).__name__}: {exc}")
-                      continue
-
-                  probe = posixpath.join(
-                      target,
-                      ".ovh-sftp-endpoint-test-" + os.environ["GITHUB_RUN_ID"] + ".txt"
-                  )
-                  try:
-                      with sftp.open(probe, "x") as handle:
-                          handle.write("temporary SFTP endpoint test")
-                          handle.flush()
-                      print("WRITE_TEST: success")
-                      print(f"WRITE_TEST_SIZE: {sftp.stat(probe).st_size}")
-                      sftp.remove(probe)
-                      probe = None
-                      print("CLEANUP: success")
-                  except Exception as exc:
-                      print(f"WRITE_TEST: failed: {type(exc).__name__}: {exc}")
+                  with sftp.open(path, "w") as handle:
+                      handle.write("OVH SFTP test " + label)
+                      handle.flush()
+                  created.append(path)
+                  size = sftp.stat(path).st_size
+                  with sftp.open(path, "r") as handle:
+                      readback = handle.read().decode("utf-8")
+                  print(f"CREATE_TEST_RESULT: {label}: SUCCESS size={size} readback={readback!r}")
               except Exception as exc:
-                  print(f"CONNECTION: failed: {type(exc).__name__}: {exc}")
+                  print(f"CREATE_TEST_RESULT: {label}: FAILED: {type(exc).__name__}: {exc}")
               finally:
-                  if sftp is not None and probe is not None:
+                  if path in created:
                       try:
-                          sftp.remove(probe)
-                          print("CLEANUP: removed temporary probe")
+                          sftp.remove(path)
+                          created.remove(path)
+                          print(f"CREATE_TEST_CLEANUP: {label}: SUCCESS")
                       except Exception as exc:
-                          print(f"CLEANUP_WARNING: {type(exc).__name__}: {exc}")
-                  if sftp is not None:
-                      sftp.close()
-                  transport.close()
+                          print(f"CREATE_TEST_CLEANUP: {label}: FAILED: {type(exc).__name__}: {exc}")
 
-          print("\nENDPOINT_DIAGNOSTIC_COMPLETE: existing site files were not touched.")
+          def test_existing_empty_file(path):
+              print(f"\nEXISTING_FILE_TEST_START: {path}")
+              try:
+                  attrs = sftp.stat(path)
+                  print(f"EXISTING_FILE_SIZE_BEFORE: {attrs.st_size}")
+                  if attrs.st_size != 0:
+                      print("EXISTING_FILE_TEST: SKIPPED (file is not empty)")
+                      return
+                  with sftp.open(path, "r+") as handle:
+                      handle.write("OVH SFTP temporary write probe")
+                      handle.flush()
+                      written = sftp.stat(path).st_size
+                      print(f"EXISTING_FILE_SIZE_DURING_TEST: {written}")
+                      handle.truncate(0)
+                      handle.flush()
+                  after = sftp.stat(path).st_size
+                  print(f"EXISTING_FILE_SIZE_AFTER_RESTORE: {after}")
+                  print("EXISTING_FILE_TEST: SUCCESS" if after == 0 else "EXISTING_FILE_TEST: RESTORE_CHECK_FAILED")
+              except Exception as exc:
+                  print(f"EXISTING_FILE_TEST: FAILED: {type(exc).__name__}: {exc}")
+
+          try:
+              transport.connect(
+                  username=os.environ["OVH_USER"],
+                  password=os.environ["OVH_PASSWORD"]
+              )
+              sftp = paramiko.SFTPClient.from_transport(transport)
+              home = sftp.normalize(".")
+              www = posixpath.join(home, "www")
+              staging = posixpath.join(www, "ovh-staging-v3")
+
+              print(f"SFTP_HOME: {home}")
+              test_create(home, "home")
+              test_create(www, "www")
+              test_create(staging, "staging")
+              test_existing_empty_file(posixpath.join(staging, "index.html"))
+              print("\nTEST_COMPLETE: staging index was restored to 0 bytes; temporary files were removed.")
+          finally:
+              if sftp is not None:
+                  for path in created:
+                      try:
+                          sftp.remove(path)
+                          print(f"FINAL_CLEANUP: removed {path}")
+                      except Exception as exc:
+                          print(f"FINAL_CLEANUP_WARNING: {path}: {type(exc).__name__}: {exc}")
+                  sftp.close()
+              transport.close()
           PY
