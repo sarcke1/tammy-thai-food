@@ -1,4 +1,4 @@
-name: Diagnose OVH SFTP write scope
+name: Upload Tammy Thai Food V3 to OVH staging
 
 on:
   workflow_dispatch:
@@ -7,75 +7,62 @@ permissions:
   contents: read
 
 jobs:
-  diagnose-write-scope:
-    name: Test write access in home and existing staging file
+  staging-upload:
+    name: Upload V3 website files only
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare V3 website files
+        run: |
+          set -e
+          test -f v3/index.html
+          test -f v3/prospectus.html
+          test -d v3/css
+          test -d v3/js
+          mkdir -p deploy-site
+          cp -R v3/. deploy-site/
+          echo "Files prepared:"
+          find deploy-site -type f -printf '%P (%s bytes)\\n' | sort
+          echo "Total files: $(find deploy-site -type f | wc -l)"
+          echo "Images are not copied; they remain hosted on GitHub."
+
       - name: Install SFTP client
         run: python -m pip install --disable-pip-version-check paramiko
 
-      - name: Run isolated write-scope tests
+      - name: Upload V3 files to OVH staging
         env:
           OVH_HOST: ${{ secrets.OVH_HOST }}
           OVH_USER: ${{ secrets.OVH_USER }}
           OVH_PASSWORD: ${{ secrets.OVH_PASSWORD }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           python <<'PY'
           import os
           import posixpath
+          import stat
           import paramiko
 
+          local_root = os.path.abspath("deploy-site")
           transport = paramiko.Transport((os.environ["OVH_HOST"], 22))
           sftp = None
-          created = []
+          uploaded = 0
 
-          def test_create(directory, label):
-              path = posixpath.join(
-                  directory,
-                  ".ovh-write-scope-" + os.environ["GITHUB_RUN_ID"] + "-" + label + ".txt"
-              )
-              print(f"\nCREATE_TEST_START: {label}: {path}")
-              try:
-                  with sftp.open(path, "w") as handle:
-                      handle.write("OVH SFTP test " + label)
-                      handle.flush()
-                  created.append(path)
-                  size = sftp.stat(path).st_size
-                  with sftp.open(path, "r") as handle:
-                      readback = handle.read().decode("utf-8")
-                  print(f"CREATE_TEST_RESULT: {label}: SUCCESS size={size} readback={readback!r}")
-              except Exception as exc:
-                  print(f"CREATE_TEST_RESULT: {label}: FAILED: {type(exc).__name__}: {exc}")
-              finally:
-                  if path in created:
-                      try:
-                          sftp.remove(path)
-                          created.remove(path)
-                          print(f"CREATE_TEST_CLEANUP: {label}: SUCCESS")
-                      except Exception as exc:
-                          print(f"CREATE_TEST_CLEANUP: {label}: FAILED: {type(exc).__name__}: {exc}")
-
-          def test_existing_empty_file(path):
-              print(f"\nEXISTING_FILE_TEST_START: {path}")
+          def ensure_dir(path):
               try:
                   attrs = sftp.stat(path)
-                  print(f"EXISTING_FILE_SIZE_BEFORE: {attrs.st_size}")
-                  if attrs.st_size != 0:
-                      print("EXISTING_FILE_TEST: SKIPPED (file is not empty)")
+                  if stat.S_ISDIR(attrs.st_mode):
                       return
-                  with sftp.open(path, "r+") as handle:
-                      handle.write("OVH SFTP temporary write probe")
-                      handle.flush()
-                      written = sftp.stat(path).st_size
-                      print(f"EXISTING_FILE_SIZE_DURING_TEST: {written}")
-                      handle.truncate(0)
-                      handle.flush()
-                  after = sftp.stat(path).st_size
-                  print(f"EXISTING_FILE_SIZE_AFTER_RESTORE: {after}")
-                  print("EXISTING_FILE_TEST: SUCCESS" if after == 0 else "EXISTING_FILE_TEST: RESTORE_CHECK_FAILED")
-              except Exception as exc:
-                  print(f"EXISTING_FILE_TEST: FAILED: {type(exc).__name__}: {exc}")
+                  raise RuntimeError(f"Remote path exists but is not a directory: {path}")
+              except OSError as exc:
+                  if getattr(exc, "errno", None) != 2 and "No such file" not in str(exc):
+                      raise
+              parent = posixpath.dirname(path)
+              if parent == path:
+                  raise RuntimeError(f"Cannot create remote directory: {path}")
+              ensure_dir(parent)
+              sftp.mkdir(path)
+              print(f"CREATED_DIR: {path}")
 
           try:
               transport.connect(
@@ -84,23 +71,43 @@ jobs:
               )
               sftp = paramiko.SFTPClient.from_transport(transport)
               home = sftp.normalize(".")
-              www = posixpath.join(home, "www")
-              staging = posixpath.join(www, "ovh-staging-v3")
-
+              target = posixpath.join(home, "www", "ovh-staging-v3")
               print(f"SFTP_HOME: {home}")
-              test_create(home, "home")
-              test_create(www, "www")
-              test_create(staging, "staging")
-              test_existing_empty_file(posixpath.join(staging, "index.html"))
-              print("\nTEST_COMPLETE: staging index was restored to 0 bytes; temporary files were removed.")
+              print(f"REMOTE_TARGET: {target}")
+
+              attrs = sftp.stat(target)
+              if not stat.S_ISDIR(attrs.st_mode):
+                  raise RuntimeError("The staging target is not a directory.")
+
+              local_files = []
+              for current, dirs, files in os.walk(local_root):
+                  dirs.sort()
+                  files.sort()
+                  relative = os.path.relpath(current, local_root)
+                  remote_dir = target if relative == "." else posixpath.join(target, *relative.split(os.sep))
+                  ensure_dir(remote_dir)
+                  for filename in files:
+                      local_path = os.path.join(current, filename)
+                      remote_path = posixpath.join(remote_dir, filename)
+                      local_files.append((local_path, remote_path))
+
+              print(f"FILES_TO_UPLOAD: {len(local_files)}")
+              for local_path, remote_path in local_files:
+                  sftp.put(local_path, remote_path)
+                  local_size = os.path.getsize(local_path)
+                  remote_size = sftp.stat(remote_path).st_size
+                  if local_size != remote_size:
+                      raise RuntimeError(
+                          f"Size verification failed for {remote_path}: "
+                          f"local={local_size}, remote={remote_size}"
+                      )
+                  uploaded += 1
+                  print(f"UPLOADED_AND_VERIFIED: {posixpath.relpath(remote_path, target)} ({remote_size} bytes)")
+
+              print(f"UPLOAD_SUCCESS: {uploaded}/{len(local_files)} files uploaded and verified.")
+              print("Images remain hosted on GitHub; Supabase configuration is unchanged.")
           finally:
               if sftp is not None:
-                  for path in created:
-                      try:
-                          sftp.remove(path)
-                          print(f"FINAL_CLEANUP: removed {path}")
-                      except Exception as exc:
-                          print(f"FINAL_CLEANUP_WARNING: {path}: {type(exc).__name__}: {exc}")
                   sftp.close()
               transport.close()
           PY
