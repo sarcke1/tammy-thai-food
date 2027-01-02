@@ -109,6 +109,7 @@ footer{position:relative;padding:12px 20px 14px;text-align:center;color:var(--in
 </div>
 <script type="module">
 import { dishes as localDishes } from "./js/data.js";
+import { supabase } from "./js/supabase.js";
 
 const SITE_URL = "https://tammythaifood.fr/v3/";
 const statusEl = document.querySelector("#status");
@@ -126,11 +127,11 @@ function photoUrl(photo) {
   return photo ? "https://raw.githubusercontent.com/sarcke1/tammy-thai-food/main/v2/" + encodeURIComponent(photo).replace(/%2F/gi, "/") : "";
 }
 function sectionFor(product) {
-  const name = product.name.toLocaleLowerCase("fr-FR");
-  const category = (product.category || "").toLocaleLowerCase("fr-FR");
-  if (category === "entrées") return "entries";
-  if (category === "boissons") return "drinks";
-  if (category === "desserts") return "desserts";
+  const name = String(product.name || "").toLocaleLowerCase("fr-FR");
+  const category = String(product.category || "").toLocaleLowerCase("fr-FR");
+  if (category.includes("entrée") || category.includes("accompagnement")) return "entries";
+  if (category.includes("boisson")) return "drinks";
+  if (category.includes("dessert")) return "desserts";
   if (/soupe|tom kha|tom yum/.test(name)) return "soups";
   return "mains";
 }
@@ -138,21 +139,44 @@ function categoryClass(section) {
   return ({entries:"cat-entry",mains:"cat-main",soups:"cat-soup",desserts:"cat-dessert",drinks:"cat-drink"})[section] || "";
 }
 function cardHtml(product) {
-  const local = product;
-  const photo = photoUrl(local?.photo);
+  const photo = photoUrl(product.photo);
   return `
   <article class="card ${categoryClass(sectionFor(product))}">
     ${photo ? `<img src="${photo}" alt="${escapeHtml(product.name)}" loading="lazy" onerror="this.classList.add('missing')">` : ""}
     <div class="copy">
       <div class="name">${escapeHtml(product.name)}</div>
-      <div class="price">${euro(local.price)}</div>
-      ${product.desc || local?.desc ? `<div class="desc">${escapeHtml(product.desc || local.desc)}</div>` : ""}
+      <div class="price">${euro(product.price)}</div>
+      ${product.desc ? `<div class="desc">${escapeHtml(product.desc)}</div>` : ""}
     </div>
   </article>`;
 }
-function loadMenu() {
+async function loadMenu() {
+  statusEl.textContent = "Chargement de la carte et des tarifs actuels…";
+  const { data, error } = await supabase
+    .from("products")
+    .select("id,name,public_price,description,image_url,product_categories(name)")
+    .eq("active", true);
+  if (error) throw error;
+
+  const liveProducts = (data || [])
+    .filter(product => product.product_categories?.name !== "Enfants")
+    .map(product => {
+      const local = localDishes.find(d => d.name.trim().toLocaleLowerCase("fr-FR") === String(product.name || "").trim().toLocaleLowerCase("fr-FR"));
+      return {
+        name: product.name,
+        price: Number(product.public_price),
+        category: local?.category || product.product_categories?.name || "Plats",
+        photo: local?.photo || product.image_url || "",
+        desc: local?.desc || product.description || ""
+      };
+    });
+
+  const liveNames = new Set(liveProducts.map(p => p.name.trim().toLocaleLowerCase("fr-FR")));
+  const localDrinks = localDishes.filter(d => d.category === "Boissons" && !liveNames.has(d.name.trim().toLocaleLowerCase("fr-FR")));
+  const products = [...liveProducts, ...localDrinks];
+
   const buckets = {entries:[],mains:[],soups:[],desserts:[],drinks:[]};
-  for (const product of localDishes) {
+  for (const product of products) {
     const section = sectionFor(product);
     if (buckets[section]) buckets[section].push(product);
   }
@@ -162,12 +186,12 @@ function loadMenu() {
   statusEl.hidden = true;
   groupsEl.hidden = false;
 }
- 
+
 try {
-  loadMenu();
+  await loadMenu();
 } catch (error) {
-  console.error("Prospectus V3 : chargement de la carte impossible", error);
-  statusEl.textContent = "La carte V3 n’a pas pu être affichée.";
+  console.error("Prospectus V3 : chargement Supabase impossible", error);
+  statusEl.textContent = "Impossible de charger les tarifs actuels. Vérifiez la connexion puis actualisez la carte.";
 }
 </script>
 </body>
