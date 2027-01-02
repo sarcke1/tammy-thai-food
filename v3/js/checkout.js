@@ -125,7 +125,7 @@ function mountCheckout() {
       <fieldset class="checkout-payment">
         <legend>3. Choisissez votre paiement</legend>
         <label><input type="radio" name="payment_method" value="stripe" required> Carte bancaire</label>
-        <label><input type="radio" name="payment_method" value="paypal" required> PayPal</label>
+        <label class="payment-unavailable"><input type="radio" name="payment_method" value="restaurant_voucher" disabled> Titres-restaurant — bientôt disponible</label>
         <label><input type="radio" name="payment_method" value="cash" required> Espèces au retrait</label>
         <p class="payment-note">Pour un paiement en ligne, vous serez redirigé vers une page sécurisée. Le paiement en espèces se fera au retrait.</p>
       </fieldset>
