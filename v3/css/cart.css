@@ -390,4 +390,6 @@
 .checkout-payment legend{padding:0 5px;font-weight:800;color:var(--ink)}
 .checkout-payment label{display:flex;align-items:center;gap:9px;line-height:1.4}
 .checkout-payment input[type="radio"]{accent-color:#4f39f6;width:18px;height:18px;flex:0 0 auto}
+.checkout-payment .payment-unavailable{color:#929292;opacity:.62;cursor:not-allowed}
+.checkout-payment .payment-unavailable input{cursor:not-allowed}
 .payment-note{margin:2px 0 0;color:#5d6470;font-size:.84rem;line-height:1.45}
